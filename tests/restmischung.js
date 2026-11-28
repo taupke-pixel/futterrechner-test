@@ -31,15 +31,33 @@ function erwartet(backup, quellen, resten, anz) {
   // Futter, die nur die Ziel-Ration hat: Ist 0, werden voll geladen (Wunsch Fritz 27.11.)
   d.bullen.items.forEach(b => { if (b.kg > 0 && !zeilen.some(z => (z.it.type || b.type) ? z.it.type === b.type : z.it.name === b.name)) zeilen.push({ it: b, ist: 0 }); });
   zeilen.sort((x, y) => (x.it.type === "wasser") - (y.it.type === "wasser"));   // Wasser ans Ende
+  // Aufs Zielgewicht (Fritz 28.11.): Grundfutter (ab 1 kg je Tier) mit gemeinsamem Faktor, Rest voll; Waage = Ziel (Tiere × Ration) + Wasser aus dem Rest
+  const auff = (() => {
+    const rest = resten.reduce((s, r) => s + r, 0), zielKg = anz * bull.filter(b => b.kg > 0).reduce((s, b) => s + b.kg, 0);
+    let wasser = 0, fest = 0; const grund = [];
+    zeilen.forEach(({ it, ist }) => {
+      if (it.type && !bull.some(b => b.type === it.type && b.kg > 0)) { if (it.type === "wasser") wasser += ist; return; }
+      const b = bull.find(b => (it.type && b.type) ? it.type === b.type : b.name === it.name);
+      const soll = b ? b.kg * anz : 0;
+      if (b && !b.type && b.kg >= 1) grund.push({ b, ist, soll }); else fest += Math.max(0, soll - ist);
+    });
+    if (!(rest > 0) || !grund.length) return null;
+    const summe = k => rest + fest + grund.reduce((s, g) => s + Math.max(0, k * g.soll - g.ist), 0), z = zielKg + wasser;
+    if (Math.abs(summe(1) - z) < 0.05) return null;
+    let lo = 0, hi = 1; if (summe(1) < z) { hi = 2; while (summe(hi) < z && hi < 64) hi *= 2; }
+    if (summe(0) >= z) hi = 0;
+    for (let n = 0; n < 60 && hi > 0; n++) { const m = (lo + hi) / 2; if (summe(m) < z) lo = m; else hi = m; }
+    return new Map(grund.map(g => [g.b, hi * g.soll]));
+  })();
   let lauf = resten.reduce((s, r) => s + r, 0);
   const tabelle = [], gespeichert = [];
   zeilen.forEach(({ it, ist }) => {
     // im Rest, aber nicht in der Ration (Kraft/Ergänzer/Wasser): nur anzeigen, Summe bleibt (Fritz 27.11.)
     if (it.type && !bull.some(b => b.type === it.type && b.kg > 0)) { tabelle.push([it.type === "agf" ? g.agfName : it.type === "mlf" ? g.mlfName : g.wasserName, ist.toFixed(1), "0.0", lauf.toFixed(1)]); return; }
     const b = bull.find(b => (it.type && b.type) ? it.type === b.type : b.name === it.name);
-    const soll = b ? b.kg * anz : 0;
+    const soll = auff && auff.has(b) ? auff.get(b) : b ? b.kg * anz : 0;
     const diff = soll - ist;
-    lauf += diff;
+    lauf += Math.max(0, diff);   // zu viel im Rest wird nicht herausgeholt, Summe bleibt (Fritz 28.11.)
     const name = it.type === "agf" ? g.agfName : it.type === "mlf" ? g.mlfName : it.name;
     tabelle.push([name, ist.toFixed(1), soll.toFixed(1), lauf.toFixed(1)]);
     if (diff > 0) gespeichert.push([name, diff]);
@@ -49,7 +67,7 @@ function erwartet(backup, quellen, resten, anz) {
 
 async function tabelleLesen(page) {
   return page.evaluate(() => [...document.querySelectorAll(".cat-restbullen + .cat-body table tr")].slice(1)
-    .map(tr => [...tr.querySelectorAll("td")].map(td => td.textContent.trim()))
+    .map(tr => [...tr.querySelectorAll("td")].map(td => { const c = td.cloneNode(true); c.querySelectorAll(".rest-auffuellen").forEach(e => e.remove()); return c.textContent.trim(); }))
     .filter(z => z.length === 5).map(z => [z[0], z[1], z[2], z[4]]));
 }
 
