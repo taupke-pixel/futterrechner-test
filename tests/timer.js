@@ -51,6 +51,13 @@ async function main() {
       assert.strictEqual(await page.locator("#app-update").count(), 0);
       const letzte = await page.evaluate(() => { const k = [...document.querySelectorAll("#calc .category")]; return k[k.length - 1].id; });
       assert.strictEqual(letzte, "timer-kasten");
+      // Design Fritz 29.11.: startet eingeklappt, Restzeit im Kopf; für die folgenden Schritte aufklappen
+      assert.strictEqual(await page.locator("#timer-kasten.collapsed").count(), 1, "Timer soll eingeklappt starten");
+      assert.strictEqual((await page.textContent("#timer-kopf-zeit")).trim(), "08:00");
+      assert(await page.locator("#timer-kopf-zeit").isVisible());
+      await page.click("#timer-kasten .cat-header");
+      assert(await page.locator("#timer-box").isVisible());
+      assert(!(await page.locator("#timer-kopf-zeit").isVisible()), "aufgeklappt: Zeit nur in der großen Anzeige");
     });
 
     await pruefe("Zeit einstellen: 2 Min 30 Sek, +1 Min → 03:30", async () => {
@@ -97,9 +104,46 @@ async function main() {
       await page.clock.runFor(200000);
       assert(await page.locator(".timer-alarm").isVisible());
       assert.strictEqual(await anzeige(), "00:00");
-      await page.locator(".timer-alarm button").click();
+      // bisheriger Knopf im Timer-Feld (liegt evtl. unter dem neuen Feld in der Mitte) – direkt auslösen
+      await page.locator(".timer-alarm button").dispatchEvent("click");
+      assert.strictEqual(await page.locator("#timer-alarm-mitte").count(), 0, "Feld in der Mitte weg");
       assert.strictEqual(await page.locator(".timer-alarm").count(), 0);
       assert.strictEqual(await anzeige(), "03:30");
+    });
+
+    await pruefe("Alarm-Knopf mitten im Bildschirm: auch ganz oben gescrollt sichtbar, gleicher Aus-Knopf, verschwindet bei Alarm aus (auch auf anderem Weg); Handybild", async () => {
+      const mitte = page.locator("#timer-alarm-mitte");
+      const imBild = async () => page.evaluate(() => { const b = document.querySelector("#timer-alarm-mitte button"); if (!b) return null; const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { drin: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth, oben: document.elementFromPoint(x, y) === b, mitteY: Math.abs(y - innerHeight / 2) < innerHeight * 0.25 }; });
+      assert.strictEqual(await mitte.count(), 0, "ohne Alarm kein Feld");
+      await page.setViewportSize({ width: 375, height: 812 });
+      await knopf("Start").click();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.clock.runFor(220000);
+      assert.strictEqual(await page.evaluate(() => window.scrollY), 0, "ganz oben");
+      assert(!(await page.evaluate(() => { const r = document.querySelector(".timer-alarm").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })), "Testaufbau: Alarm im Timer-Feld ist oben nicht zu sehen");
+      const lage = await imBild();
+      assert(lage && lage.drin && lage.oben && lage.mitteY, "Knopf nicht mitten im Bildschirm: " + JSON.stringify(lage));
+      assert((await mitte.textContent()).includes("Alarm aus"));
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "breiter als der Bildschirm");
+      require("fs").mkdirSync(path.join(__dirname, ".tmp", "design"), { recursive: true });
+      await page.screenshot({ path: path.join(__dirname, ".tmp", "design", "alarm-mitte.png") });
+      await page.locator("#timer-alarm-mitte button").click();
+      assert.strictEqual(await page.evaluate(() => timer.alarm), false, "Alarm aus");
+      assert.strictEqual(await mitte.count(), 0, "Feld weg");
+      assert.strictEqual(await page.locator(".timer-alarm").count(), 0);
+      assert.strictEqual(await anzeige(), "03:30");
+      // anderer Weg: Zurücksetzen bzw. Alarm-Zustand von außen beendet → Feld verschwindet ebenfalls
+      await knopf("Start").click(); await page.clock.runFor(220000);
+      assert.strictEqual(await mitte.count(), 1);
+      await page.evaluate(() => timerZurueck());
+      assert.strictEqual(await mitte.count(), 0, "nach Zurücksetzen weg");
+      await knopf("Start").click(); await page.clock.runFor(220000);
+      assert.strictEqual(await mitte.count(), 1);
+      await page.evaluate(() => { timer.alarm = false; });   // z. B. von anderer Stelle beendet
+      await page.clock.runFor(300);
+      assert.strictEqual(await mitte.count(), 0, "Feld folgt timer.alarm");
+      await page.evaluate(() => timerAlarmAus());
+      await page.setViewportSize({ width: 1280, height: 720 });
     });
 
     await pruefe("Zurücksetzen während es läuft", async () => {

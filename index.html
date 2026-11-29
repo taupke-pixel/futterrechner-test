@@ -74,6 +74,9 @@ header{background:#2f3b45;color:#fff;padding:14px;text-align:center;font-size:22
 .timer-schnell button{flex:1;padding:10px 4px;font-size:16px;border:none;border-radius:10px;background:#eef1f4;cursor:pointer}
 .timer-alarm{background:#b30000;color:#fff;border-radius:12px;padding:14px;text-align:center;font-size:22px;font-weight:bold;margin-bottom:10px;animation:timerBlinken 1s infinite}
 .timer-alarm button{margin-top:10px;padding:12px 24px;font-size:18px;border:none;border-radius:10px;background:#fff;color:#b30000;font-weight:bold}
+#timer-alarm-mitte{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:100000;box-sizing:border-box;width:min(340px,calc(100vw - 32px));background:#b30000;color:#fff;border-radius:16px;padding:20px 16px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.45);animation:timerBlinken 1s infinite}
+#timer-alarm-mitte .timer-alarm-mitte-titel{font-size:22px;font-weight:bold;margin-bottom:14px}
+#timer-alarm-mitte button{display:block;width:100%;box-sizing:border-box;padding:18px 12px;font-size:24px;font-weight:bold;border:none;border-radius:12px;background:#fff;color:#b30000;cursor:pointer}
 .app-update{background:#2f80ed;color:#fff;border-radius:14px;padding:14px;margin-bottom:18px;font-size:17px;line-height:1.4}
 .app-update-knoepfe{display:flex;gap:8px;margin-top:10px}
 .app-update-knoepfe a,.app-update-knoepfe button{flex:1;padding:12px 6px;font-size:17px;border:none;border-radius:10px;background:#fff;color:#2f3b45;text-align:center;text-decoration:none;font-weight:bold}
@@ -246,6 +249,21 @@ td:first-child,th:first-child{overflow-wrap:anywhere}
   table{font-size:13px}
   th,td{padding:6px 2px}
 }
+/* Design-Vorschläge (Fritz 29.11.) – nur Aussehen */
+.design-aus{display:none!important}
+header{font-size:15px;padding:7px 10px;display:flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap}
+header>div{font-size:12px!important;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.futter-plus{margin:6px 0 4px;padding:8px 14px;font-size:15px;border:1px dashed #7b8792;background:#f4f6f8;border-radius:8px;color:#2f3b45;cursor:pointer}
+.futter-plus small{color:#888;font-size:13px}
+.rest-ziel-hinweis{font-size:12px;color:#888;text-align:right}
+.link-knopf{background:none;border:none;padding:0;margin:0;font-size:12px;color:#777;text-decoration:underline;cursor:pointer}
+.fm-hinweis-rechner{color:#888;font-size:13px}
+.history-item.liefer-zeile{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 6px;margin:0;border-bottom:1px solid #e3e8ee;font-size:16px;background:none;box-shadow:none;border-radius:0}
+.liefer-loeschen{background:none;border:none;font-size:18px;padding:2px 8px;margin:0;cursor:pointer;filter:grayscale(1);opacity:.55}
+.fm-regen-waage.regen-zu{background:none!important;padding:2px!important;font-size:13px!important;color:#5a7a99}
+.ablade-klein{font-size:12px;color:#7a8a7e}
+.timer-kopf-zeit{font-weight:normal;margin-right:14px;font-variant-numeric:tabular-nums}
+#timer-kasten:not(.collapsed) .timer-kopf-zeit{display:none}
 </style>
 <script>
 // Ältere App-Version (1.0/1.1) auf Android 15 oder neuer erkennen → Abstand zu Status-/Bedienleiste (siehe CSS app-rand)
@@ -255,8 +273,7 @@ td:first-child,th:first-child{overflow-wrap:anywhere}
 })();
 </script>
 </head>
-<body><header>🐄 Futterrechner — Stall Ultra<div style="font-size:12px;opacity:.9"><span id="sync-status"></span>
-<a id="betrieb-link" href="#" onclick="zumBetrieb();return false;" style="display:none;color:#fff;margin-left:10px">👥 Betrieb &amp; Geräte</a></div></header><div class="tabs">
+<body><header>🐄 Futterrechner — Stall Ultra<div style="font-size:12px;opacity:.9"><span id="sync-status"></span></div></header><div class="tabs">
   <div class="tab active" onclick="showTab('calc')">Rechner</div>
   <div class="tab" onclick="showTab('settings')">Einstellungen</div>
   <div class="tab" onclick="showTab('calc2')">Taschenrechner</div>
@@ -686,6 +703,12 @@ function saveHistory(cat){
 
   });
 
+  // Fehler C (Fritz 29.11.): keine Tiere bzw. 0 kg → kein leerer Eintrag (Lager bleibt unverändert, es wurde 0 abgezogen)
+  if(!(eintrag.gesamt>0)){
+    alert("Nichts zu speichern – es sind keine Tiere bzw. keine Futtermengen eingetragen.");
+    return;
+  }
+
   historyData.unshift(eintrag);
 
   saveHistoryStorage();
@@ -1104,7 +1127,7 @@ function restAuffuellen(){
     // Wasser der Ration steckt schon im Zielgewicht (Ziel = Tiere × Ration); nur Wasser aus dem Rest kommt obendrauf
     const b=bull.find(b=>(it.type && b.type) ? it.type===b.type : b.name===it.name);
     const soll=b ? b.kg*(r.anz || restZielTiere()) : 0;
-    if(b && !b.type && b.kg>=1){ const f=(regen && regen.get(b)) || 1; grund.push({ b, ist, soll:soll/f, f }); } else fest+=Math.max(0, soll-ist);
+    if(b && !b.type && b.kg>=1){ const f=(regen && regen.get(b)) || 1; grund.push({ b, ist, soll:soll/f, f }); } else { const ff=(b && regen && regen.get(b)) || 1; fest+=Math.max(0, (ff<1 ? soll/ff : soll)-ist); }   // Hitze-Abzug: Ziel mit normaler Ration rechnen (Fritz 29.11.)
   });
   if(!grund.length) return null;
   const summe=k=>rest+fest+grund.reduce((s,g)=>s+Math.max(0, k*g.soll-g.ist),0), zielWaage=ziel+wasser;
@@ -1117,6 +1140,10 @@ function restAuffuellen(){
   return m;
 }
 let restbullenEnde=null;   // Endsumme der Tabelle inkl. Wasser aus dem Rest (für „abladen bis … kg“, Fritz 27.11.)
+// Fehler D2 (Fritz 29.11.): Restmischung „vorhanden“ kann nicht negativ sein → 0 und kurzer Hinweis
+function restNegativHinweis(feld){
+  if(num(feld.value)<0){ feld.value=0; alert("Die Restmischung kann nicht negativ sein – sie steht jetzt auf 0 kg."); }
+}
 function buildRestBullen(){
   let el=document.getElementById("calc");
   let quellen=restQuellen();
@@ -1161,7 +1188,9 @@ if(auff && auff.has(bullItem)) soll = auff.get(bullItem);
 let diff = soll - ist;
 
 let zeit = "-";
-  
+
+// Fehler D1 (Fritz 29.11.): schon zu viel im Rest (negative Differenz) → nichts laden, also keine Ladezeit
+if(diff>=0){
 if(it.type==="agf")
 zeit=`<span class="agf">${fmt(Math.abs(diff)/globalCfg.agfKg)}</span>`;
 
@@ -1170,6 +1199,7 @@ zeit=`<span class="mlf">${fmt(Math.abs(diff)/globalCfg.mlfKg)}</span>`;
 
 if(it.type==="wasser")
 zeit=`<span class="wasser">${fmt(Math.abs(diff)/globalCfg.wasserKg)}</span>`;
+}
 
 
   // Zu viel im Rest wird nicht herausgeholt → Summe bleibt gleich (= was die Waage zeigt), Zeile rot (Fritz 28.11.)
@@ -1210,15 +1240,15 @@ rows += `
       ${quellen.length>1 ? `Restmischung ${globalCfg[quellen[0]+"Name"]} vorhanden (kg)` : "Restmischung vorhanden (kg)"}
       <input type="number"
       value="${rest}"
-      oninput="data.restbullen.rest=num(this.value);"
-      onblur="save();buildCalc()">
+      oninput="data.restbullen.rest=Math.max(0,num(this.value));"
+      onblur="restNegativHinweis(this);save();buildCalc()">
       ${quellen.length>1 ? `
       <br><br>
       Restmischung ${globalCfg[quellen[1]+"Name"]} vorhanden (kg)
       <input type="number"
       value="${data.restbullen.rest2||0}"
-      oninput="data.restbullen.rest2=num(this.value);"
-      onblur="save();buildCalc()">` : ""}
+      oninput="data.restbullen.rest2=Math.max(0,num(this.value));"
+      onblur="restNegativHinweis(this);save();buildCalc()">` : ""}
 
       <br><br>
 
@@ -1450,7 +1480,22 @@ produkt === "agf"
 // Aufwerten: ein Teil der Kuh-Mischung bleibt im Wagen (vorhanden kg), dazu kommt, was die Ration dieser Gruppe mehr braucht
 // (z. B. Kraftfutter). Gespeichert wird NUR die Zugabe – die Kuh-Mischung selbst speichert die Gruppe Kühe (nichts doppelt).
 function kuehe2Aufwerten(){ return globalCfg.kuehe2Modus==="aufwerten"; }
-function kuehe2ModusSetzen(m){ globalCfg.kuehe2Modus = (m==="aufwerten" || m==="zusammen") ? m : "normal"; if(m==="zusammen"){ zusammenAbgleich(); save(); } saveGlobal(); buildSettings(); buildCalc(); }
+function kuehe2ModusSetzen(m){
+  const vorher = globalCfg.kuehe2Modus;
+  globalCfg.kuehe2Modus = (m==="aufwerten" || m==="zusammen") ? m : "normal";
+  // Gruppe 2 nur beim allerersten Einschalten von „zusammen“ mit der Grundmischung vorbelegen (Fehler A, Fritz 29.11.):
+  // nicht, wenn schon einmal abgeglichen, schon „zusammen“ war oder Gruppe 2 schon eine eigene Ration hat.
+  // Das Merkmal steht in data.kuehe2 und wird mit allen Geräten des Betriebs abgeglichen.
+  if(m==="zusammen" || vorher==="zusammen"){
+    // „schon eine Ration“ = Gruppe 2 hat schon eines der Futter der Kühe-Grundmischung mit Menge (eine reine Zugabe wie MLF zählt nicht)
+    const gleich=(x,y)=>(x.type||y.type) ? x.type===y.type : x.name===y.name;
+    const hatRation=data.kuehe.items.some(a=>a && a.kg>0 && data.kuehe2.items.some(b=>b && b.kg>0 && gleich(a,b)));
+    if(m==="zusammen" && vorher!=="zusammen" && !data.kuehe2.zusAbgeglichen && !hatRation) zusammenAbgleich();
+    if(!data.kuehe2.zusAbgeglichen) data.kuehe2.zusAbgeglichen = true;
+    save();
+  }
+  saveGlobal(); buildSettings(); buildCalc();
+}
 function kuehe2Einstellung(){
   return `<div id="kuehe2-modus" style="margin:4px 0 12px 0">
     Arbeitet als:
@@ -3314,6 +3359,11 @@ function exportBackup(){
   a.click();
 
 }
+  // Echtes Futterrechner-Backup? Muss die Rationen (data mit mindestens einer Gruppe samt Futterliste) enthalten (Fehler B)
+  function istFutterBackup(b){
+    return !!b && typeof b==="object" && !Array.isArray(b) && !!b.data && typeof b.data==="object" &&
+      Object.keys(b.data).some(k=>b.data[k] && Array.isArray(b.data[k].items));
+  }
   function importBackup(event){
 
   let file =
@@ -3333,8 +3383,13 @@ function exportBackup(){
 
   reader.onload = function(e){
 
-    let backup =
-    JSON.parse(e.target.result);
+    // Fehler B (Fritz 29.11.): kein JSON oder keine Futterdaten → nichts ersetzen, verständliche Meldung
+    let backup;
+    try{ backup = JSON.parse(e.target.result); }catch(x){ backup = null; }
+    if(!istFutterBackup(backup)){
+      alert("Diese Datei ist kein Futterrechner-Backup.\n\nEs wurde nichts geändert.");
+      return;
+    }
 
    data =
 backup.data || data;
@@ -3501,7 +3556,7 @@ function buildCalc2(){
 // Läuft über die Uhrzeit (Endzeitpunkt), damit er auch nach Pausen des Handys richtig weiterzählt.
 const TIMER_ORT = "calc";   // Timer steht auf dem Rechner (Wunsch Fritz 23.10.2026)
 let timer = (()=>{ try{ return JSON.parse(localStorage.getItem("timer")||"null"); }catch(e){ return null; } })()
-  || { modus:"countdown", dauer:480, rest:480, ende:0, laeuft:false, gestoppt:0, start:0, alarm:false, zu:false };
+  || { modus:"countdown", dauer:480, rest:480, ende:0, laeuft:false, gestoppt:0, start:0, alarm:false, zu:true };   // neu: eingeklappt (Fritz 29.11.)
 let timerTon=null, timerAlarmTakt=null, timerWachHalten=null;
 
 // App-Version aus dem Kennzeichen der App („FutterrechnerApp/1.3“); im Browser null
@@ -3593,7 +3648,7 @@ function timerEinbauen(ort){
     el.insertAdjacentHTML("beforeend", `
     <div class="category ${timer.zu?'collapsed':''}" id="timer-kasten">
       <div class="cat-header cat-timer" onclick="timer.zu=!timer.zu;timerMerken();buildCalc();">
-        ⏱ Timer<span>${timer.zu?'▼':'▲'}</span>
+        ⏱ Timer<span><span class="timer-kopf-zeit" id="timer-kopf-zeit">${timerKopfText()}</span>${timer.zu?'▼':'▲'}</span>
       </div>
       <div class="cat-body" id="timer-box">${timerInhalt()}</div>
     </div>`);
@@ -3601,7 +3656,9 @@ function timerEinbauen(ort){
     el.insertAdjacentHTML("beforeend", `<div class="calc-box" id="timer-kasten" style="margin-top:14px"><b style="font-size:20px">⏱ Timer</b><div id="timer-box" style="margin-top:10px">${timerInhalt()}</div></div>`);
   }
 }
-function timerNeuZeichnen(){ const b=document.getElementById("timer-box"); if(b) b.innerHTML=timerInhalt(); }
+function timerNeuZeichnen(){ const b=document.getElementById("timer-box"); if(b) b.innerHTML=timerInhalt(); const k=document.getElementById("timer-kopf-zeit"); if(k) k.textContent=timerKopfText(); timerAlarmMitte(); }
+// Restzeit im Kopf der Timer-Karte, nur eingeklappt zu sehen (Fritz 29.11.)
+function timerKopfText(){ return (timer.alarm ? "⏰ " : "")+timerText(timerSekunden()); }
 function timerModus(m){
   if(timer.laeuft || timer.modus===m) { if(timer.modus!==m) alert("Bitte zuerst den laufenden Timer anhalten."); return; }
   timer.modus=m; timerMerken(); timerNeuZeichnen();
@@ -3679,9 +3736,21 @@ function timerTakt(){
   const a=document.getElementById("timer-anzeige");
   const s=timerSekunden();
   if(a) a.textContent=timerText(s);
+  const k=document.getElementById("timer-kopf-zeit"); if(k) k.textContent=timerKopfText();   // läuft im Kopf mit (Fritz 29.11.)
   if(timer.modus==="countdown" && s<=0) timerAlarmAn();
 }
 setInterval(timerTakt,250);
+// Alarm-Knopf immer mitten im Bildschirm, egal wohin gescrollt ist (Wunsch Fritz 29.11.). Ruft denselben Aus-Knopf auf
+// (timerAlarmAus). Das Feld folgt nur timer.alarm: ist der Alarm aus – egal auf welchem Weg –, verschwindet es.
+function timerAlarmMitte(){
+  let el=document.getElementById("timer-alarm-mitte");
+  if(timer.alarm && !el && document.body){
+    el=document.createElement("div"); el.id="timer-alarm-mitte"; el.setAttribute("role","alertdialog");
+    el.innerHTML=`<div class="timer-alarm-mitte-titel">⏱ Timer – Zeit ist um!</div><button onclick="timerAlarmAus()">⏰ Alarm aus</button>`;
+    document.body.appendChild(el);
+  } else if(!timer.alarm && el) el.remove();
+}
+setInterval(timerAlarmMitte,250);
 
 // 🔐 ZUGANG: Anfrage neuer Betriebsleiter, Freigabe nur durch den Betreiber (Fritz)
 // Wer Betreiber ist, steht fest in der Datenbank (system/betreiber → Betrieb von Fritz). Alle Geräte dieses Betriebs
@@ -4831,9 +4900,11 @@ function zusammenPlan(){
   // Gruppe 2 hat ihre komplette Ration je Kuh (Wunsch Fritz 26.11.): dasselbe Futter zweimal → Mengen zusammenzählen
   const k1=data.kuehe.items.filter(i=>i.kg>0), k2=[];
   data.kuehe2.items.filter(i=>i.kg>0).forEach(i=>{ const x=k2.find(y=>gleich(y,i)); if(x) x.kg+=i.kg; else k2.push(i.type ? { type:i.type, kg:i.kg } : { name:i.name, kg:i.kg }); });
-  // Regen-Zuschlag heute bei Kühe übernommen: Gruppe 2 bekommt auf dieselben Futter denselben Zuschlag (Fritz 29.11.)
+  // Regen-Zuschlag bzw. Hitze-Abzug heute bei Kühe übernommen: Gruppe 2 bekommt auf dieselben Futter denselben Faktor (Fritz 29.11.)
   const regen = typeof fmRegenFaktoren==="function" ? fmRegenFaktoren("kuehe") : null;
   if(regen) regen.forEach((fa,a)=>{ const x=a.kg>0 && k2.find(y=>gleich(y,a)); if(x) x.kg*=fa; });
+  // Hitze-Abzug heute bei Kühe übernommen: gilt für die ganze Ration – Futter, die nur Gruppe 2 hat, bekommen denselben Abzug (Fritz 29.11.)
+  if(regen && fmCfg.tagesZuschlag.art==="hitze"){ const fa=1+(num(fmCfg.tagesZuschlag.prozent)||0)/100; k2.forEach(y=>{ if(![...regen.keys()].some(a=>gleich(a,y))) y.kg*=fa; }); }
   const s1=num(data.kuehe.anz)||0, s2=num(data.kuehe2.anz)||0;
   // Anteil Grundmischung je Tier der Gruppe 2: so viel, wie bei JEDEM Futter der Grundmischung in ihre Ration passt
   let f = k1.length ? Infinity : 0, engpass=null;
@@ -4900,7 +4971,10 @@ function zusammenRestEingeben(){
   if(a===null) return;
   const v=parseFloat(String(a).replace(",","."));
   if(String(a).trim()===""){ data.kuehe2.zusRest=null; }
-  else if(isNaN(v) || v<0){ alert("Bitte eine Zahl in kg eingeben."); return; }
+  else if(isNaN(v)){ alert("Bitte eine Zahl in kg eingeben."); return; }
+  // Fehler D3 (Fritz 29.11.): unplausible Werte nicht still kürzen, sondern Hinweis und nicht übernehmen
+  else if(v<0){ alert("Die Waage kann nicht weniger als 0 kg zeigen.\n\nDer Wert wurde nicht übernommen."); return; }
+  else if(v>p.G+(fmWert("waageToleranz")||0)){ alert(`${v.toFixed(1)} kg ist mehr als die ganze Grundmischung (${p.G.toFixed(1)} kg).\n\nDer Wert wurde nicht übernommen.`); return; }
   else data.kuehe2.zusRest=v;
   data.kuehe2.zusRestTag = data.kuehe2.zusRest===null ? null : getToday();   // gilt nur für heute (Fritz 27.11.)
   data.kuehe2.zusAnpassen=null;
@@ -5020,11 +5094,11 @@ function zusammenKarteHtml(){
   let wagen=p.G;
   const teile1 = st1 ? st1.map(({p:pl,menge},i)=>{ wagen-=menge; return { name:fmPlatzName(pl), bis:i===st1.length-1?p.geplant:wagen, menge }; })
     : [{ name:einStall(hm && hm.g1, n1), bis:p.geplant, menge:p.G-p.geplant }];
-  const ablade1 = teile1.map(t=>zeile(`▼ ${t.name} abladen bis ${t.bis.toFixed(0)} kg <span style="font-weight:normal">(${t.menge.toFixed(0)} kg${fmProzent(t.menge,p.G)})</span>`)).join("");
+  const ablade1 = teile1.map(t=>zeile(`▼ ${t.name} abladen bis ${t.bis.toFixed(0)} kg <span class="ablade-klein" style="font-weight:normal">(${t.menge.toFixed(0)} kg${fmProzent(t.menge,p.G)})</span>`)).join("");
   let wagen2=lauf2;
   const teile2 = st2 ? st2.map(({p:pl,menge},i)=>{ wagen2-=menge; return { name:fmPlatzName(pl), bis:wagen2, menge, letzter:i===st2.length-1 }; })
     : [{ name:einStall(hm && hm.g2, n2), menge:lauf2, letzter:true }];
-  const ablade2 = teile2.map(t=>zeile(t.letzter ? `→ Rest: ${t.name} ${t.menge.toFixed(0)} kg<span style="font-weight:normal">${fmProzent(t.menge,lauf2)}</span>` : `▼ ${t.name} abladen bis ${t.bis.toFixed(0)} kg <span style="font-weight:normal">(${t.menge.toFixed(0)} kg${fmProzent(t.menge,lauf2)})</span>`)).join("");
+  const ablade2 = teile2.map(t=>zeile(t.letzter ? `→ Rest: ${t.name} ${t.menge.toFixed(0)} kg<span class="ablade-klein" style="font-weight:normal">${fmProzent(t.menge,lauf2)}</span>` : `▼ ${t.name} abladen bis ${t.bis.toFixed(0)} kg <span class="ablade-klein" style="font-weight:normal">(${t.menge.toFixed(0)} kg${fmProzent(t.menge,lauf2)})</span>`)).join("");
   const info = p.echt===null ? "" : `<div style="font-size:13px;color:#1b5e20;margin-top:4px">✎ Waage zeigte ${p.echt.toFixed(0)} kg → ${n1} hat ${p.menge1.toFixed(0)} kg bekommen</div>`
     + (data.kuehe2.zusAnpassen===false && p.menge1>p.plan1+fmWert("waageToleranz") ? `<div class="zusammen-faktor" style="font-size:13px;color:#1b5e20">${n2} wird normal gefüttert – die ${(p.menge1-p.plan1).toFixed(0)} kg mehr rechnet die Auswertung beim Rest mit.</div>` : "")
     + (p.faktor2>1.005 ? `<div class="zusammen-faktor" style="font-size:13px;color:#1b5e20">Damit beide gleich lange reichen, bekommt ${n2} auch +${Math.round((p.faktor2-1)*100)} %.</div>` : "");
@@ -6013,9 +6087,9 @@ function fmAbladenHtml(g, gesamt){
   return `<div class="fm-abladen" style="margin:8px 0">${z.map(({p,menge,fest},i)=>{
     const stil=`background:#e8f5e9;color:#1b5e20;border-radius:6px;padding:6px 8px;margin-top:4px;font-weight:bold;cursor:pointer`;
     const klick=`onclick="fmAbladenOeffnen(['${g.id}'])"`, merk=fest?" ✎":"";
-    if(i===z.length-1) return `<div class="fm-abladen-zeile" style="${stil}" ${klick}>→ Rest: ${fmPlatzName(p)} ${menge.toFixed(0)} kg<span style="font-weight:normal">${fmProzent(menge,gesamt)}</span>${merk}</div>`;
+    if(i===z.length-1) return `<div class="fm-abladen-zeile" style="${stil}" ${klick}>→ Rest: ${fmPlatzName(p)} ${menge.toFixed(0)} kg<span class="ablade-klein" style="font-weight:normal">${fmProzent(menge,gesamt)}</span>${merk}</div>`;
     rest-=menge;
-    return `<div class="fm-abladen-zeile" style="${stil}" ${klick}>▼ ${fmPlatzName(p)} abladen bis ${rest.toFixed(0)} kg <span style="font-weight:normal">(${menge.toFixed(0)} kg${fmProzent(menge,gesamt)})</span>${merk}</div>`;
+    return `<div class="fm-abladen-zeile" style="${stil}" ${klick}>▼ ${fmPlatzName(p)} abladen bis ${rest.toFixed(0)} kg <span class="ablade-klein" style="font-weight:normal">(${menge.toFixed(0)} kg${fmProzent(menge,gesamt)})</span>${merk}</div>`;
   }).join("")}</div>`;
 }
 // Gruppe ohne Reste: Menge aus den Ställen übernehmen (Restmischung: Zielgewicht wie bei Eingabe von Hand, sonst Tierzahl passend zur Menge)
@@ -6960,7 +7034,7 @@ function fmBauen(){
   </div>`;
   // Reiter „Fressmenge“: Unterschalter und Erweitert
   if(!fp) return;
-  if(fmEinrichtungZu===null) fmEinrichtungZu = fmGruppen().some(g=>(g.staelle||[]).length>0);
+  if(fmEinrichtungZu===null) fmEinrichtungZu = true;   // startet immer eingeklappt; aufgeklappt bleibt alles wie bisher (Fritz 29.11.)
   fp.innerHTML = !fmAn() ? "" : `
   ${fmAuswertungHtml()}
   ${fmRationenHtml()}
@@ -7449,7 +7523,7 @@ importBackup=function(event){
   if(!ok || !datei) return ok;
   const r=new FileReader();
   r.onload=e=>{
-    let z=null; try{ z=JSON.parse(e.target.result).zusatz; }catch(x){}
+    let z=null; try{ const b=JSON.parse(e.target.result); if(istFutterBackup(b)) z=b.zusatz; }catch(x){}
     if(!z || typeof z!=="object") return;
     FM_BACKUP_SPEICHER.forEach(k=>{ if(z[k]!==undefined) try{ localStorage.setItem(k, JSON.stringify(z[k])); }catch(x){} });
     if(z.fressmenge && typeof z.fressmenge==="object") fmCfg=z.fressmenge;
@@ -7616,14 +7690,19 @@ function fmRegenWaage(k, i, feld, leise){
 function fmRegenWaageZeilen(){
   if(!fmAn() || fmNurAnsehen() || fmRegenGelernt()) return;
   const heute=fmIso(new Date()), werte=((fmCfg.regenLernen||{}).heute||{}).d===heute ? fmCfg.regenLernen.heute.werte : {};
+  // Nur an Regentagen (Regen gestern + heute ab „Regen ab“ mm – nur solche Tage zählen beim Lernen) oder wenn heute
+  // schon etwas eingetragen ist (zum Ändern). An trockenen Tagen gibt es nichts zu lernen (Fritz 29.11.)
+  if(!(fmRegenMm(heute)>=fmWert("regenMm")) && !Object.keys(werte||{}).length) return;
+  const lernt=`lernt noch: ${fmRegenProben().length} von ${fmWert("regenLernTage")} Regentagen`;
   fmWetterKarten().forEach(k=>{
     const kopf=document.querySelector(`#calc .cat-header.cat-${k}`), karte=kopf && kopf.closest(".category"), body=karte && karte.querySelector(".cat-body");
     if(!body || body.querySelector(".fm-regen-waage")) return;
     const zeilen=data[k].items.map((it,i)=>({ it, i })).filter(x=>fmDraussen(x.it));
     if(!zeilen.length) return;
     const offen=fmZu["regen:"+k]===false;
-    const d=document.createElement("div"); d.className="fm-regen-waage"; d.style.cssText="font-size:14px;background:#e3f0fb;border-radius:8px;padding:8px 10px;margin:6px 0";
-    d.innerHTML=`<div style="cursor:pointer" onclick="fmZu['regen:${k}']=${offen};try{localStorage.setItem('fmZu',JSON.stringify(fmZu))}catch(e){};buildCalc()">${offen?"▼":"▶"} 💧 Wegen Regen mehr geladen? <span style="font-size:12px;color:#666">(${fmRegenProben().length} von ${fmWert("regenLernTage")})</span></div>`
+    const d=document.createElement("div"); d.className="fm-regen-waage"+(offen?"":" regen-zu"); d.style.cssText="font-size:14px;background:#e3f0fb;border-radius:8px;padding:8px 10px;margin:6px 0";
+    // zugeklappt nur eine kleine Zeile (Fritz 29.11.)
+    d.innerHTML=`<div style="cursor:pointer" onclick="fmZu['regen:${k}']=${offen};try{localStorage.setItem('fmZu',JSON.stringify(fmZu))}catch(e){};buildCalc()">${offen ? `▼ 💧 Wegen Regen mehr geladen? <span style="font-size:12px;color:#666">${lernt}</span>` : `💧 ${lernt} <span style="color:#999">›</span>`}</div>`
       + (offen ? `<div style="margin-top:6px">Waage zeigt: ${zeilen.map(({it,i})=>{ const w=werte[k+"|"+i], plan=fmGeplantKg(k,i); return `${fmEsc(futterName(it))} <input type="text" inputmode="decimal" class="fm-regen-kg" data-i="${i}" placeholder="${Math.round(plan)}" value="${typeof w==="number"?Math.round(plan*(1+w/100)):""}" style="width:70px${typeof w==="number"?";background:#e8f5e9":""}" oninput="fmRegenWaage('${k}',${i},this,true)" onchange="fmRegenWaage('${k}',${i},this)"> kg`; }).join(" · ")}</div>` : "");
     const tot=body.querySelector(".total");
     if(tot) tot.insertAdjacentElement("beforebegin", d); else body.appendChild(d);
@@ -7702,6 +7781,10 @@ function fmWetterKaesten(){
     } else if(v){
       const anz=num(karteK==="restbullen" ? data.restbullen.anz : data[k].anz)||0, teile=data[k].items.filter(v.passt).map(it=>{ const pr=v.prozentFuer ? v.prozentFuer(it) : v.prozent; return `${fmEsc(futterName(it))} ${pr>0?"+":"−"}${fmZahl(Math.abs(pr).toFixed(0))} % (${pr>0?"+":"−"}${Math.round(Math.abs(it.kg*anz*pr/100))} kg)`; });
       if(!teile.length) return;
+      // Fehler D4 (Fritz 29.11.): keine Tiere bzw. 0 kg betroffen → kein Vorschlag („+0 kg … übernehmen“)
+      // (bei „zusammen mischen“ zählen die Tiere von Gruppe 2 mit – der Zuschlag gilt auch für sie)
+      const anzMit = anz + (k==="kuehe" && kuehe2Zusammen() ? (num(data.kuehe2.anz)||0) : 0);
+      if(!(anzMit>0) || !data[k].items.filter(v.passt).some(it=>it.kg>0)) return;
       html=`${v.text} · ${v.art==="hitze" ? "Mischung "+(v.prozent>0?"+":"−")+fmZahl(Math.abs(v.prozent).toFixed(0))+" %" : teile.join(", ")} <button onclick="fmWetterUebernehmen('${k}')" style="font-size:13px">übernehmen</button>`;
     }
     if(!html) return;
@@ -7782,7 +7865,7 @@ function fmRestWaageFaktor(){
   const ziel=num(data.restbullen.ziel)||0; if(!(ziel>0) || !fmAn()) return 1;
   const t=fmCfg.tagesZuschlag, l=t && t.datum===fmIso(new Date()) ? (t.karten||{})[restZiel()] : null;
   const zuschlag=(l||[]).reduce((s,x)=>s+(x.nachher-x.vorher),0)*(num(data.restbullen.anz)||restZielTiere());
-  return (ziel+fmRestNassWasser()+Math.max(0,zuschlag))/ziel;
+  return (ziel+fmRestNassWasser()+(t && t.art==="hitze" ? zuschlag : Math.max(0,zuschlag)))/ziel;
 }
 // „abladen bis“ der Restmischung (Fritz 29.11.): mit Rest = Endsumme der Tabelle (Regen-Zuschlag steckt dort schon drin)
 // + Regenwasser im Rest (wie Spalte „Summe“); ohne Rest wie bisher Zielgewicht + Regenwasser + Zuschlag
@@ -7790,13 +7873,13 @@ function fmRestAbladenGesamt(){
   if(restbullenEnde!==null) return restbullenEnde + fmRestNassWasser();
   return num(data.restbullen.ziel) + num(data.restbullen.ziel)*(fmRestWaageFaktor()-1);
 }
-// Regen-Zuschlag, der heute für Karte k übernommen wurde: Map Futter → Faktor (nass ÷ normal), sonst null (Fritz 29.11.)
+// Regen-Zuschlag bzw. Hitze-Abzug (seit 29.11. „Hitze auch machen“), der heute für Karte k übernommen wurde: Map Futter → Faktor (übernommen ÷ normal), sonst null (Fritz 29.11.)
 function fmRegenFaktoren(k){
   if(!fmAn()) return null;
-  const t=fmCfg.tagesZuschlag, l=t && t.art==="regen" && t.datum===fmIso(new Date()) ? (t.karten||{})[k] : null;
+  const t=fmCfg.tagesZuschlag, l=t && (t.art==="regen" || t.art==="hitze") && t.datum===fmIso(new Date()) ? (t.karten||{})[k] : null;
   if(!l || !l.length || !data[k]) return null;
   const m=new Map();
-  l.forEach(x=>{ const it=fmZuschlagZeile(data[k].items,x); if(it && x.vorher>0 && x.nachher>x.vorher) m.set(it, x.nachher/x.vorher); });
+  l.forEach(x=>{ const it=fmZuschlagZeile(data[k].items,x); if(it && x.vorher>0 && (t.art==="hitze" ? x.nachher<x.vorher : x.nachher>x.vorher)) m.set(it, x.nachher/x.vorher); });
   return m.size ? m : null;
 }
 function fmRestNassWaage(){
@@ -7888,7 +7971,6 @@ function baueBetriebBereich(){
   <hr>
   <h3>Betrieb</h3>
   <div id="betrieb-name">${betriebId ? "" : "–"}</div>
-  <div style="font-size:12px;color:#666;margin-top:6px">Gerätekennung: ${geraeteUid||"–"}</div>
   ${alt ? `
   <p style="background:#fff8e1;padding:10px;border-radius:8px">
     Auf diesem Gerät liegen noch Daten von vor dem Umbau (nur auf diesem Gerät, nicht im Betrieb):<br>
@@ -7906,9 +7988,7 @@ function baueBetriebBereich(){
   <div id="einladung-anzeige"></div>
   <div id="betreiber-bereich"></div>
   <h3>App weitergeben</h3>
-  <p style="font-size:13px;color:#555">Link zur Download-Seite der Android-App. Der Link allein gibt keinen Zugriff auf Daten –
-    dafür braucht es eine Einladung (QR-Code/PIN) oder eine Freigabe.</p>
-  <div style="font-size:12px;word-break:break-all;background:#f5f7fa;padding:6px;border-radius:6px">${esc(appLink())}</div>
+  <p style="font-size:13px;color:#555">Link zur App – allein gibt er keinen Zugriff auf eure Daten.</p>
   <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
     <button class="save-btn" style="margin:0" onclick="linkTeilen(appLink(),'Futterrechner-App herunterladen')">📤 Teilen</button>
     <a class="save-btn" style="margin:0;text-decoration:none;background:#25d366" target="_blank" rel="noopener"
@@ -8095,6 +8175,103 @@ function zeigeZugangsseite(){
       "<p id='testversion-zugang'><b>Testversion:</b> bitte in der normalen App unter Einstellungen → Betrieb → „+ Gerät hinzufügen“ eine PIN erzeugen und unten eingeben.</p>");
   }
 }
+
+/* === DESIGN (Fritz 29.11.): nur Anzeige – rechnet nichts, ändert keine Daten === */
+// Ausgeblendet wird mit der Klasse „design-aus“ (Elemente bleiben im Seitenaufbau), neue Texte tragen „design-neu“.
+
+// 1) Einstellungen: abgeschaltete Gruppen nicht zeigen (wieder einschalten über „Kategorien auf dem Start anzeigen“),
+//    Futterzeilen mit 0 kg ausblenden + Knopf „+ Futter“. Nur beim Neuaufbau – Tippen baut die Einstellungen nicht neu,
+//    eine gerade auf 0 getippte Zeile bleibt also stehen. Beim Sortieren werden alle Zeilen gezeigt.
+function designEinstellungen(){
+  ["kuehe","kuehe2","faersen","bullen","trocken","kaelber"].forEach(cat=>{
+    const h=document.getElementById("edit-"+cat); if(!h) return;
+    const teile=[]; for(let e=h.nextElementSibling; e && !(e.tagName==="H3" && e.classList.contains("editable")); e=e.nextElementSibling) teile.push(e);
+    const zeilen=teile.filter(e=>e.classList.contains("sort-row"));
+    if(!kategorieAn(cat)){ [h, ...zeilen, ...teile.filter(e=>e.id==="kuehe2-modus")].forEach(e=>e.classList.add("design-aus")); return; }
+    if(sortMode) return;
+    const leer=zeilen.filter(z=>{ const f=z.querySelector('input[type="number"]'); return f && !num(f.value); });
+    if(!leer.length) return;
+    leer.forEach(z=>z.classList.add("design-aus"));
+    const knopf=document.createElement("button");
+    knopf.type="button"; knopf.className="futter-plus design-neu";
+    const beschriften=()=>{ const n=leer.filter(z=>z.classList.contains("design-aus")).length; knopf.innerHTML=`+ Futter <small>(${n} leere ausgeblendet)</small>`; if(!n) knopf.remove(); };
+    knopf.onclick=()=>{ const z=leer.find(x=>x.classList.contains("design-aus")); if(z) z.classList.remove("design-aus"); beschriften(); };
+    beschriften();
+    zeilen[zeilen.length-1].insertAdjacentElement("afterend", knopf);
+  });
+}
+const _buildSettingsVorDesign=buildSettings;
+buildSettings=function(){ _buildSettingsVorDesign(); designEinstellungen(); };
+// Gruppe ein-/ausschalten: Einstellungen gleich mit neu zeichnen, damit die Gruppe dort erscheint/verschwindet
+const _kategorieUmschaltenVorDesign=kategorieUmschalten;
+kategorieUmschalten=function(cat, feld){ _kategorieUmschaltenVorDesign(cat, feld); buildSettings(); };
+
+// 3) Restmischung: Hinweis „aus den Ställen … · übernehmen“ klein unter dem Ziel, Zeilen mit Soll 0 und Ist 0 weg,
+//    Spalte „Ist kg“ nur, wenn ein Rest eingetragen ist. Das Feld „Bullen“ (Tierzahl) bleibt – es geht in die Rechnung ein.
+function designRestKarte(){
+  const kopf=document.querySelector("#calc .cat-header.cat-restbullen"), body=kopf && kopf.closest(".category").querySelector(".cat-body");
+  if(!body) return;
+  const t=body.querySelector("table");
+  if(t){
+    const th=[...t.querySelectorAll("th")].map(x=>x.textContent.trim()), ii=th.indexOf("Ist kg"), si=th.indexOf("Soll kg");
+    const rest=(num(data.restbullen.rest)||0)+(restQuellen().length>1 ? (num(data.restbullen.rest2)||0) : 0);
+    if(ii>=0 && si>=0) [...t.querySelectorAll("tr")].forEach(tr=>{
+      const c=tr.children;
+      if(tr.querySelector("td") && c.length>Math.max(ii,si) && !parseFloat(c[ii].textContent) && !parseFloat(c[si].textContent)) tr.classList.add("design-aus");
+      if(!(rest>0) && c.length>Math.max(ii,si)) c[ii].classList.add("design-aus");
+    });
+  }
+  const komp=body.querySelector(".fm-rest-kompakt"), hm=komp && komp.querySelector(":scope > .fm-hm-zeile");
+  if(!hm) return;
+  const ziel=[...komp.children].find(z=>z!==hm && /^Ziel/.test(((z.querySelector("span")||{}).textContent||"").trim()));
+  if(!ziel) return;
+  const b=hm.querySelector(":scope > b");
+  if(b){
+    const heute=[...hm.querySelectorAll(":scope > span")].find(x=>/heute/.test(x.textContent)), knopf=hm.querySelector(":scope > button"), vorschlag=hm.querySelector(":scope > .fm-vorschlag");
+    const neu=document.createElement("div"); neu.className="rest-ziel-hinweis design-neu";
+    neu.textContent="aus den Ställen "+b.textContent.trim()+(heute ? " ("+heute.textContent.trim()+")" : "");
+    if(knopf){ knopf.removeAttribute("style"); knopf.className="link-knopf"; neu.append(" · "); neu.appendChild(knopf); }
+    hm.innerHTML=""; hm.appendChild(neu); if(vorschlag) hm.appendChild(vorschlag);
+    hm.style.cssText="margin:-2px 0 6px";
+  }
+  ziel.insertAdjacentElement("afterend", hm);
+}
+const _buildCalcVorDesign=buildCalc;
+buildCalc=function(){ _buildCalcVorDesign(); designRestKarte(); };
+
+// 2) Fressmenge: Rest-Vorschlag mit „Übernehmen“ nicht doppelt – nur ausblenden, wenn ihn die Rechner-Karte wirklich zeigt
+function designFmDoppelt(){
+  document.querySelectorAll("#fressmenge .fm-auswertung").forEach(box=>{
+    const knopf=box.querySelector('button[onclick^="fmUebernehmen"]'), gid=box.dataset.gruppe; if(!knopf || !gid) return;
+    const imRechner=[...document.querySelectorAll(`#calc button[onclick^="fmVorschlagRestUebernehmen('${gid}'"]`)].some(x=>{ const k=x.closest(".category"); return !k || k.style.display!=="none"; });
+    if(!imRechner) return;
+    knopf.classList.add("design-aus");
+    const sp=knopf.nextElementSibling; if(sp && sp.tagName==="SPAN") sp.classList.add("design-aus");
+    const t=box.querySelector(".fm-text");
+    if(t && !box.querySelector(".fm-hinweis-rechner")){ t.classList.add("design-aus"); t.insertAdjacentHTML("afterend", `<span class="fm-hinweis-rechner design-neu">Rest-Vorschlag steht in der Rechner-Karte</span>`); }
+  });
+}
+const _fmBauenVorDesign=fmBauen;
+fmBauen=function(){ const r=_fmBauenVorDesign.apply(this, arguments); designFmDoppelt(); return r; };
+
+// 7) Lieferliste (nach Art geordnet): eine Zeile je Lieferung, kleiner grauer 🗑 – derselbe Löschen-Knopf (deleteLieferung)
+function designLieferliste(){
+  document.querySelectorAll("#history .fm-lieferungen .history-item").forEach(item=>{
+    const b=item.querySelector('button[onclick^="deleteLieferung("]'); if(!b) return;
+    const id=(b.getAttribute("onclick").match(/deleteLieferung\('([^']+)'\)/)||[])[1], l=lieferungen.find(x=>String(x.id)===id); if(!l) return;
+    const teile=[fmEsc(l.datum), Number(l.menge).toLocaleString("de-DE", { maximumFractionDigits:1 })+" kg"];
+    if(typeof l.preis==="number") teile.push(l.preis.toLocaleString("de-DE", { maximumFractionDigits:2 })+" €/t");
+    item.removeAttribute("style"); item.classList.add("liefer-zeile");
+    b.className="liefer-loeschen"; b.textContent="🗑"; b.title="Lieferung löschen"; b.setAttribute("aria-label","Lieferung löschen");
+    item.innerHTML=`<span class="design-neu">${teile.join(" · ")}</span>`; item.appendChild(b);
+    // Der kleine 🗑 fragt vorher (Fritz 29.11.): nur bei „Abbrechen“ passiert nichts, sonst derselbe Löschen-Knopf wie bisher
+    item.addEventListener("click", e=>{
+      if(e.target.closest(".liefer-loeschen") && !confirm("Lieferung wirklich löschen?")){ e.stopPropagation(); e.preventDefault(); }
+    }, true);
+  });
+}
+const _buildHistoryVorDesign=buildHistory;
+buildHistory=function(){ _buildHistoryVorDesign(); designLieferliste(); };
 
 // Start: Freigabe-Link (?approve= / ?deny=), Einladung per QR-Code (?einladung=) oder normale App
 (async()=>{
