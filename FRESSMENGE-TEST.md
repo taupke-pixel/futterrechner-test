@@ -7,6 +7,9 @@ Die normale App (https://taupke-pixel.github.io/Futterrechner/) ist **unverände
 - **Spiegel:** zeigt live deine echten Futterrechner-Daten, kann daran aber **nichts ändern** (Sperre im Code, Test `tests/testversion.js`).
   Eingetragen wird weiter in der normalen App.
 - Eigene Geräte-Anmeldung, eigener Gerätespeicher – stört die normale App nicht.
+- **Tablet ansehen** (seit 04.12.): im Spiegel unter Fressmenge „Stand vom Tablet ansehen“ – das Gerät zeigt genau den Stand, den das Tablet
+  (eigene Kopie) nach `test/{betriebId}/kopie` hochlädt, aktualisiert sich (höchstens etwa einmal je Minute), nichts änderbar, lädt nichts hoch,
+  gleicht keine Fressmenge-Einstellungen ab. „Zurück zum Spiegel“ in der gelben Leiste (Test `tests/testversion-tablet.js`). Keine Regeländerung nötig.
 - Regel-Ergänzung für den Bereich `test/` ist seit **19.11.2026 live** im echten Projekt (Fritz' OK).
 - Seit 03.12. werden die Fressmengen-Einstellungen (`fmCfg`: Einrichtung, Erweitert, Futterwerte, Futtergruppen, Gelerntes, Antworten)
   **betriebsweit abgeglichen**: `test/{betriebId}/daten/fressmengeTestversion` (Testversion) bzw. `test/{betriebId}/daten/fressmenge`
@@ -30,6 +33,8 @@ Die normale App (https://taupke-pixel.github.io/Futterrechner/) ist **unverände
   Das kurzzeitige „± zu viel / zu wenig geladen“ je Zutat ist wieder entfernt (alte `ladeKorr`-Daten werden weggeräumt).
 - Zeile „Reste weggeworfen? [Tag nicht werten]“ an der Restmischung entfernt (04.12.): kein Rest = leergefressen (Fritz).
 - Karte „Kühe + Gruppe 2“: die kleinen grünen Hinweistexte („Waage zeigte …“, „… gespeichert um …“, „gleich lange …“) sind weg (04.12.), die Rechnung bleibt.
+  Leisten und Abladen-Zeilen zeigen die wirklich geladene Menge: gespeichert → Menge aus der History, sonst eingetragene Waage, sonst geplant
+  (nur Anzeige; an Regen-Tagen mit übernommenem Zuschlag bleibt die Rechner-Menge). Einzelkarten: „Gesamt“ nach dem Speichern = gespeicherte Menge.
 - Karte „Restmischung“ merkt sich das Zuklappen; „Für Berater“ unter Erweitert heißt jetzt „Feineinstellungen Rechnung“.
 - Alle prüfenden Tests auf einmal: `cd tests; npm run alle` (`tests/alle.js`).
 
