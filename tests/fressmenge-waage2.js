@@ -67,8 +67,8 @@ async function main() {
 
     await pruefe("Restmischung: oben Tiere, dann Rest Stall 1 / Rest Strohstall + Stall 2; keine Zeile „Aus den Ställen“, kein Feld „Ziel“, keine „Tag nicht werten“-Zeile", async () => {
       const z = await restKarte(A).locator(".fm-rest-kompakt > *").evaluateAll(l => l.map(e => e.classList.contains("fm-hm-zeile") ? "HM:" + e.textContent.trim() : (e.querySelector("span") || e).textContent.trim()));
-      // seit 09.12. (Fritz): ohne Ziel passt die Karte (30 Tiere × Ration) nicht zur Menge aus den Ställen → Knopf mit kg wie bei den Trockenstehern
-      assert(z[0] === "Tiere" && /^HM:Herdenmanager: 30 Tiere · [0-9.]+ kg – übernehmen$/.test(z[1]) && z[2] === "Rest Stall 1" && z[3] === "Rest Strohstall + Stall 2", JSON.stringify(z));
+      // seit 10.12. (Fritz, „echte Tierzahl + %“): kein Knopf „Herdenmanager: … · kg“ mehr; ohne Ziel rechnet die Karte mit den 30 Tieren
+      assert(z[0] === "Tiere" && z[1] === "Rest Stall 1" && z[2] === "Rest Strohstall + Stall 2", JSON.stringify(z));
       assert(!z.some(t => /^Ziel/.test(t)), "Feld Ziel noch da: " + JSON.stringify(z));
       assert.strictEqual(await restKarte(A).locator(".fm-rest-kompakt input").first().inputValue(), "30");
       const total = await restKarte(A).locator(".total").innerText();
@@ -218,6 +218,7 @@ async function main() {
     });
 
     await pruefe("Rechner zeichnet sich in Ruhe nicht dauernd neu; Fressmenge AUS → Restmischung wie früher", async () => {
+      await A.waitForTimeout(3000);   // „in Ruhe“: erst die Rückmeldungen vom Speichern im Schritt davor abwarten (10.12.)
       const n = await A.evaluate(async () => { let n = 0; const alt = buildCalc; buildCalc = function () { n++; return alt.apply(this, arguments); }; await new Promise(r => setTimeout(r, 3000)); buildCalc = alt; return n; });
       assert(n <= 2, n + "× neu gezeichnet");
       await A.evaluate(() => { fmCfg.an = false; buildCalc(); });
