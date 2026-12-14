@@ -5,6 +5,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Futterrechner</title>
+<!-- App-Look 13.12.2026: „Zum Startbildschirm hinzufügen“ wie eine App (nur Aussehen, kein Service-Worker, Laden bleibt gleich) -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f3b45">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Futterrechner">
+<link rel="apple-touch-icon" href="icon-192.png">
 
 <script>
 // 🧪 TESTVERSION (Paket Fressmengen): unter taupke-pixel.github.io/futterrechner-test/ – gleiche Internet-Adresse wie die
@@ -291,15 +298,158 @@ header>div{font-size:12px!important;min-width:0;overflow:hidden;text-overflow:el
 }
 #timer-kasten:not(.collapsed) .timer-kopf-zeit{display:none}
 </style>
+<style>
+/* ===== App-Look 13.12.2026 (freigegeben von Fritz) – nur Aussehen, keine Funktion =====
+   Reiter unten mit Symbol, schmale Kopfzeile, runde Knöpfe/Felder, Kippschalter, Zuklapp-Pfeil „›“ rechts, rundere Karten. */
+:root{--app-dunkel:#2f3b45;--app-akzent:#2f80ed;--app-grund:#eef1f4;--app-rand:#d3dae0;--leiste-hoehe:66px}
+body{background:var(--app-grund);padding-bottom:calc(var(--leiste-hoehe) + env(safe-area-inset-bottom,0px))}
+html.app-rand body{padding-bottom:calc(var(--leiste-hoehe) + var(--rand-unten))}
+
+/* Kopfzeile wie App-Titelleiste: Name links, Speicher-Status rechts klein */
+header{justify-content:space-between!important;padding:10px 14px!important;font-size:17px!important;font-weight:bold;
+  letter-spacing:.2px;box-shadow:0 2px 6px rgba(0,0,0,.18);position:relative;z-index:5}
+html.app-rand header{padding-top:calc(10px + var(--rand-oben))!important}
+header>div{font-weight:normal;opacity:.8!important;font-size:11px!important}
+
+/* Reiterleiste fest unten, Symbol über kurzem Wort (der Text im HTML bleibt, wird nur nicht gezeigt).
+   z-index 40: Fragefenster/Unterfenster (#fm-frage 50, Fenster 55/60), Zugangsseiten und Timer-Alarm liegen darüber. */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;display:flex;
+  border-top:1px solid var(--app-rand);box-shadow:0 -2px 10px rgba(0,0,0,.08);
+  padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px))}
+html.app-rand .tabs{padding-bottom:calc(4px + var(--rand-unten))}
+html.tastatur-offen .tabs{display:none}
+html.tastatur-offen body{padding-bottom:0}
+.tabs .tab{flex:1 1 0;min-width:0;background:transparent;color:#6b7781;font-size:0!important;padding:6px 0 5px!important;
+  display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:14px;margin:0 2px;
+  -webkit-tap-highlight-color:transparent;transition:background .15s}
+.tabs .tab::before{font-size:22px;line-height:28px;width:52px;text-align:center;border-radius:14px;filter:grayscale(.85);opacity:.8}
+.tabs .tab::after{font-size:11px;line-height:13px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tabs .tab[onclick*="'calc'"]::before{content:"🧮"}       .tabs .tab[onclick*="'calc'"]::after{content:"Rechner"}
+.tabs .tab[onclick*="'settings'"]::before{content:"⚙️"}  .tabs .tab[onclick*="'settings'"]::after{content:"Einstellungen"}
+.tabs .tab[onclick*="'calc2'"]::before{content:"🔢"}      .tabs .tab[onclick*="'calc2'"]::after{content:"Taschenr."}
+.tabs .tab[onclick*="'history'"]::before{content:"📋"}    .tabs .tab[onclick*="'history'"]::after{content:"History"}
+.tabs .tab[onclick*="'fressmenge'"]::before{content:"🐄"} .tabs .tab[onclick*="'fressmenge'"]::after{content:"Fressmenge"}
+.tabs .tab.active{background:transparent;color:var(--app-dunkel);font-weight:bold}
+.tabs .tab.active::before{background:#dde6ee;filter:none;opacity:1}
+/* Warnfarben bleiben erkennbar: rote/orange Schrift + Punkt am Symbol */
+.tabs .tab.tab-red,.tabs .tab.tab-orange{background:transparent!important}
+.tabs .tab.tab-red{color:#d62828!important;--punkt:#d62828}
+.tabs .tab.tab-orange{color:#d98200!important;--punkt:#f59e0b}
+.tabs .tab.tab-red::before,.tabs .tab.tab-orange::before{filter:none;opacity:1;
+  background:radial-gradient(circle at 44px 6px,var(--punkt) 4.5px,transparent 5.5px)}
+.tabs .tab.active.tab-red::before,.tabs .tab.active.tab-orange::before{
+  background:radial-gradient(circle at 44px 6px,var(--punkt) 4.5px,transparent 5.5px),#dde6ee}
+@media (max-width:360px){ .tabs .tab::after{font-size:10px} .tabs .tab::before{width:44px} }
+
+/* Karten: mehr Rundung, weicher Schatten, gleichmäßige Abstände */
+.panel{padding:12px!important}
+.category{border-radius:18px;margin-bottom:14px;box-shadow:0 3px 12px rgba(30,45,60,.13)}
+.cat-header{padding:14px 16px!important}
+.history-box,.lager-card{border-radius:18px;padding:14px 16px;margin-bottom:14px;box-shadow:0 3px 12px rgba(30,45,60,.10)}
+.calc-box{border-radius:18px;box-shadow:0 3px 12px rgba(30,45,60,.13)}
+.total{border-radius:14px}
+th,td{padding-top:8px!important;padding-bottom:8px!important;border-bottom-color:#e8ecef}
+.history-item{border-bottom-color:#e8ecef}
+
+/* Knöpfe: runde Pill-Knöpfe, einheitlich */
+button:not([class]),button[class=""],button.sort-active,.kilo-btn,.save-btn,.sort-btn{
+  -webkit-appearance:none;appearance:none;border:1px solid var(--app-rand);background:#fff;color:var(--app-dunkel);
+  border-radius:999px;padding:8px 16px;font-size:15px;line-height:1.2;cursor:pointer;
+  box-shadow:0 1px 2px rgba(0,0,0,.06)}
+button:not([class]):active,button[class=""]:active,.kilo-btn:active,.save-btn:active{filter:brightness(.93)}
+.kilo-btn.active,.sort-active{background:var(--app-akzent)!important;border-color:var(--app-akzent)!important;color:#fff!important}
+.save-btn{background:#27ae60;border-color:#27ae60;color:#fff}
+.save-btn.saved{background:#9aa5ae;border-color:#9aa5ae}
+.sort-btn{padding:6px 10px}
+.warning-banner{border-radius:14px}
+.warning-banner button{border-radius:999px;padding:7px 14px}
+
+/* Eingabefelder größer, runde Ecken, leichter Rand */
+input:not([type]),input[type=text],input[type=number],input[type=date],input[type=time],input[type=email],input[type=tel],select,textarea{
+  border:1px solid #c5ced6;border-radius:10px;padding:8px 10px;font-size:16px;background:#fff;color:#1f2a33;min-height:38px}
+/* in Tabellen schmaler, damit Zahlen und Namen wie bisher hineinpassen */
+td input:not([type]),td input[type=text],td input[type=number],td select{padding:6px 5px;min-height:34px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--app-akzent);box-shadow:0 0 0 3px rgba(47,128,237,.18)}
+
+/* Haken-Kästchen als Kippschalter (Android-Stil) */
+input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:0 0 auto;width:40px;height:22px;margin:0 8px 0 0;
+  border-radius:11px;background:#c3cbd2 radial-gradient(circle,#fff 7.5px,transparent 8.5px) no-repeat;
+  background-size:22px 22px;background-position:left center;vertical-align:middle;cursor:pointer;
+  transition:background-position .15s,background-color .15s;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)}
+input[type=checkbox]:checked{background-color:#27ae60;background-position:right center}
+input[type=checkbox]:disabled{opacity:.45}
+
+/* Zuklapp-Pfeil: ▶/▼ bleibt im Text (unsichtbar), gezeigt wird „›“ rechts in der Zeile, gedreht wenn offen (siehe klappPfeil) */
+.klapp-pfeil{font-size:0!important}
+.klapp-pfeil::after{content:"›";font-size:24px;line-height:1;font-weight:normal;color:currentColor;opacity:.55;
+  display:inline-block;margin-left:6px;transition:transform .15s}
+.klapp-pfeil.klapp-auf::after{transform:rotate(90deg)}
+@supports selector(:has(*)){
+  :has(> .klapp-pfeil){position:relative;padding-right:30px!important}
+  .klapp-pfeil::after{position:absolute;right:8px;top:50%;margin:0;transform:translateY(-55%)}
+  .klapp-pfeil.klapp-auf::after{transform:translateY(-50%) rotate(90deg)}
+  /* „Erweitert“-Gruppen: Pfeil ganz rechts in der Zeile, nicht hinter dem Namen */
+  .fm-erw-kopf{position:relative;padding-right:30px!important}
+  .fm-erw-kopf>span:has(> .klapp-pfeil){position:static;padding-right:0!important}
+}
+
+/* Einstellungen: Abschnitte ruhiger, verschachtelte Karten ohne Doppelschatten */
+.panel hr{border:none;height:1px;background:#d8dee3;margin:16px 0}
+.panel h3{margin:18px 0 10px;font-size:17px;color:var(--app-dunkel)}
+.history-box .lager-card,.history-box .history-box{box-shadow:none;border:1px solid #e3e8ee;border-radius:14px}
+.calc-btn{border-radius:14px}
+.calc-display{border-radius:12px}
+
+/* Einstellungen in antippbaren Gruppen (Wunsch Fritz 13.12.2026, siehe EINSTELLUNGS-GRUPPEN) – nur Anordnung/Aussehen */
+#settings.einst-gegliedert:not(.hidden){display:flex;flex-direction:column;padding-bottom:0!important}
+.einst-kopf{display:flex;align-items:center;gap:12px;background:#fff;border-radius:18px;padding:12px 16px;margin:0 0 10px;
+  box-shadow:0 3px 12px rgba(30,45,60,.10);cursor:pointer;color:var(--app-dunkel);-webkit-tap-highlight-color:transparent}
+.einst-kopf:active{filter:brightness(.96)}
+.einst-kopf.einst-offen{margin-bottom:4px;background:#e8f0fb}
+.einst-symbol{font-size:24px;line-height:1;width:30px;text-align:center;flex:0 0 auto}
+.einst-titel{display:flex;flex-direction:column;min-width:0}
+.einst-titel b{font-size:17px}
+.einst-titel small{font-size:12.5px;color:#6b7781;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.einst-teil{padding:0 4px}
+.einst-teil.einst-letzt{margin-bottom:14px}
+.einst-teil.einst-letzt[data-gruppe="sonstiges"]{margin-bottom:0}
+.einst-teil.einst-letzt>hr:last-child{display:none}
+.einst-teil>h3:first-child,.einst-betrieb>h3:first-of-type{margin-top:10px}
+.einst-zu{display:none!important}
+#module.einst-aussen,#einst-betrieb-kopf{padding-top:0!important;padding-bottom:0!important}
+#module.einst-aussen #module-box{margin-bottom:14px!important}
+#betrieb.einst-betrieb{padding-top:0!important}
+#betrieb.einst-betrieb>hr:first-child{display:none}
+</style>
 <script>
 // Ältere App-Version (1.0/1.1) auf Android 15 oder neuer erkennen → Abstand zu Status-/Bedienleiste (siehe CSS app-rand)
 (function(){
   var u=navigator.userAgent, alt=/FutterrechnerApp\/1\.[01](\D|$)/.test(u), v=/Android (\d+)/.exec(u);
   if(alt && v && +v[1]>=15) document.documentElement.classList.add("app-rand");
 })();
+// App-Look 13.12.2026 (nur Aussehen): Reiterleiste unten ausblenden, solange die Bildschirmtastatur offen ist
+// (Eingabefeld hat den Fokus UND der sichtbare Bereich ist deutlich kleiner geworden). Am PC passiert nichts.
+(function(){
+  var vv=window.visualViewport, groesste=0, breite=0;
+  function hoehe(){ return vv ? vv.height : window.innerHeight; }
+  function tippt(){ var e=document.activeElement; if(!e) return false;
+    if(e.isContentEditable || e.tagName==="TEXTAREA") return true;
+    return e.tagName==="INPUT" && !/^(checkbox|radio|button|submit|reset|file|range|color|image|hidden)$/i.test(e.type); }
+  function pruefen(){
+    var w=window.innerWidth, h=hoehe();
+    if(w!==breite){ breite=w; groesste=0; }          // gedreht → neu messen
+    if(!tippt() || h>groesste) groesste=h;           // Höhe ohne Tastatur merken
+    document.documentElement.classList.toggle("tastatur-offen", tippt() && h < groesste-120);
+  }
+  pruefen(); window.addEventListener("load",pruefen);
+  if(vv) vv.addEventListener("resize",pruefen);
+  window.addEventListener("resize",pruefen);
+  document.addEventListener("focusin",function(){ setTimeout(pruefen,50); setTimeout(pruefen,400); });
+  document.addEventListener("focusout",function(){ setTimeout(pruefen,50); });
+})();
 </script>
 </head>
-<body><header>🐄 Futterrechner — Stall Ultra<div style="font-size:12px;opacity:.9"><span id="sync-status"></span></div></header><div class="tabs">
+<body><header>🐄 Futterrechner<div style="font-size:12px;opacity:.9"><span id="sync-status"></span></div></header><div class="tabs">
   <div class="tab active" onclick="showTab('calc')">Rechner</div>
   <div class="tab" onclick="showTab('settings')">Einstellungen</div>
   <div class="tab" onclick="showTab('calc2')">Taschenrechner</div>
@@ -400,7 +550,7 @@ function testTabletAnsehen(){ try{ return istTestversion && !!localStorage.getIt
 function testEigeneDaten(){ try{ return istTestversion && (!!localStorage.getItem("eigeneDaten") || testTabletAnsehen()); }catch(e){ return false; } }
 function fmNurAnsehen(){ return istTestversion && (!testEigeneDaten() || testTabletAnsehen()); }
 // Diese Einträge gehören zum Gerät und werden nicht vom Tablet übernommen
-const TABLET_EIGENE=["deviceID","betriebId","eigeneDaten","hiddenWarnings","calcHist","timer","einstellungenZu","fmZu","fmFehler","lagerEigene",
+const TABLET_EIGENE=["deviceID","betriebId","eigeneDaten","hiddenWarnings","calcHist","timer","einstellungenZu","einstGruppenZu","fmZu","fmFehler","lagerEigene",
   "fressmengeZeiten","fressmengeStand","fressmengeVorAbgleich","fressmengeBetrieb","tabletAnsehen","vorTabletAnsehen"];
 let testTabletStand=null, testTabletIntern=false;   // _stand des Tablets (Spiegel: für den Knopf) · true = Übernahme schreibt gerade
 // Einträge der Kopie lesen (alle oder nur die seit „seit“ geänderten) → { schlüssel: Text }; unvollständige Teile → null (dann alles neu)
@@ -1869,6 +2019,9 @@ function kategorienAusblenden(){
     if(cat && !kategorieAn(cat)) k.style.display="none";
   });
 }
+// App-Look 13.12.2026 (nur Aussehen): Zuklapp-Pfeil einer Überschrift. Das Zeichen ▶/▼ bleibt im Text (unsichtbar),
+// angezeigt wird per CSS ein „›“ rechts – gedreht, wenn offen. zu = true → zugeklappt.
+function klappPfeil(zu){ return `<span class="klapp-pfeil ${zu ? "klapp-zu" : "klapp-auf"}">${zu ? "▶" : "▼"} </span>`; }
 // Neue Einstellungs-Bereiche auf- und zuklappen (nur auf diesem Gerät gemerkt, Standard: zugeklappt)
 let einstellungenZu = (()=>{ try{ return JSON.parse(localStorage.getItem("einstellungenZu")||"{}"); }catch(e){ return {}; } })();
 function einstellungZu(k){ return einstellungenZu[k]!==false; }
@@ -2222,7 +2375,7 @@ Thüringen
   s.innerHTML+=`
   <div id="kategorien-wahl" class="history-box">
     <div class="history-header" style="margin-bottom:0" onclick="einstellungUmklappen('kategorien')">
-    ${einstellungZu('kategorien') ? "▶" : "▼"} Kategorien auf dem Start anzeigen
+    ${klappPfeil(einstellungZu('kategorien'))}Kategorien auf dem Start anzeigen
     </div>
     <div class="klapp-inhalt" style="display:${einstellungZu('kategorien') ? 'none' : 'block'};margin-top:6px">
     ${ALLE_KATEGORIEN.map(c=>`
@@ -2241,7 +2394,7 @@ Thüringen
   </h3>
   <div id="restquellen-wahl" class="history-box" style="margin-top:10px">
     <div class="history-header" style="margin-bottom:0" onclick="einstellungUmklappen('restmischung')">
-    ${einstellungZu('restmischung') ? "▶" : "▼"} Reste für die Restmischung
+    ${klappPfeil(einstellungZu('restmischung'))}Reste für die Restmischung
     </div>
     <div class="klapp-inhalt" style="display:${einstellungZu('restmischung') ? 'none' : 'block'};margin-top:6px">
     Mischung(en) für die Restmischung (eine oder zwei):<br>
@@ -2633,7 +2786,7 @@ function buildHistory(){
 
   buildHistory();">
 
-${historyCollapsed.tageslog ? "▶" : "▼"} Tageslog
+${klappPfeil(historyCollapsed.tageslog)}Tageslog
 
   </div>
 
@@ -2661,7 +2814,7 @@ font-weight:bold;
 cursor:pointer;
 ">
 
-${historyCollapsed.kategorien[cat] ? "▼" : "▶"}
+${klappPfeil(!historyCollapsed.kategorien[cat])}
 ${getKategorieName(cat)}
 
 </div>
@@ -2693,7 +2846,7 @@ cursor:pointer;
 font-weight:bold;
 ">
 
-${historyCollapsed.jahre[cat+"_"+jahr] ? "▼" : "▶"}
+${klappPfeil(!historyCollapsed.jahre[cat+"_"+jahr])}
 ${jahr}
 
 </div>
@@ -2793,7 +2946,7 @@ cursor:pointer;
 font-weight:bold;
 ">
 
-${historyCollapsed.monate[cat+"_"+jahr+"_"+monat] ? "▼" : "▶"}
+${klappPfeil(!historyCollapsed.monate[cat+"_"+jahr+"_"+monat])}
 ${monat}.${jahr}
 
 </div>
@@ -2895,7 +3048,7 @@ cursor:pointer;
 font-weight:bold;
 ">
 
-${historyCollapsed.wochen[cat+"_"+jahr+"_"+monat+"_"+woche] ? "▼" : "▶"}
+${klappPfeil(!historyCollapsed.wochen[cat+"_"+jahr+"_"+monat+"_"+woche])}
 ${woche}
 
 </div>
@@ -3074,6 +3227,7 @@ ${Object.entries(
       el.style.display==='none'
       ?'block'
       :'none';
+      this.querySelector('.klapp-pfeil').classList.toggle('klapp-auf',el.style.display==='block');
       "
 
       style="
@@ -3085,7 +3239,7 @@ ${Object.entries(
       cursor:pointer;
       ">
 
-     ▶
+     <span class="klapp-pfeil klapp-zu">▶ </span>
 ${datum}
 
       </div>
@@ -5529,7 +5683,7 @@ function zusammenKarteEinbauen(){
    Gespeichert im Gerät ("fressmenge") und für alle Geräte des Betriebs unter test/{betriebId}/daten/… (siehe unten). */
 // Erweitert: alle Grenzwerte mit Standard, erlaubtem Bereich und Einheit (keine fest eingebauten Grenzwerte im Code)
 const FM_WERTE=[
-  ["restZuschlag","Restzuschlag beim Mischen (Gruppen mit Restauswertung)",4,0,20,"%"],
+  ["restZuschlag","Rest-Zuschlag beim Mischen (Start)",4,0,20,"%"],
   ["restZielVon","Zielbereich Restquote von",3,0,20,"%"],
   ["restZielBis","Zielbereich Restquote bis",5,0,30,"%"],
   ["waageToleranz","Waage-Toleranz (Abladen, Fahren)",50,0,300,"kg"],
@@ -5940,22 +6094,23 @@ function fmErweitertGruppenHtml(){
   const gruppen=[...FM_ERW_GRUPPEN, ...(weitere.length ? [["Weitere", weitere]] : [])];
   const anders=k=>{ const w=FM_WERTE.find(x=>x[0]===k); return w && Math.abs(fmWert(k)-w[2])>1e-9; };
   const kopf=(name, rechts, farbig)=>`<div class="fm-erw-kopf" data-gruppe="${fmEsc(name)}" onclick="fmErwUmschalten(${JSON.stringify(name).replace(/"/g,"&quot;")})" style="font-weight:bold;padding:10px 0;border-bottom:1px solid #ddd;cursor:pointer;display:flex;justify-content:space-between;gap:8px">
-      <span>${fmErwOffen===name?"▼":"▶"} ${fmEsc(name)}</span><span style="font-weight:normal;font-size:13px;color:${farbig?"#b36b00":"#888"};white-space:nowrap">${rechts}</span></div>`;
+      <span>${klappPfeil(fmErwOffen!==name)}${fmEsc(name)}</span><span style="font-weight:normal;font-size:13px;color:${farbig?"#b36b00":"#888"};white-space:nowrap">${rechts}</span></div>`;
   const zeile=k=>{ const [,t,std,,,e]=FM_WERTE.find(w=>w[0]===k), a=anders(k);
     return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #eee">
-        <div style="flex:1">${t}<div style="font-size:12px;color:${a?"#b36b00":"#888"}">Standard ${fmZahl(std)} ${e}${a?" · geändert":""}</div></div>
+        <div style="flex:1">${fmEsc(t.replace("– Gruppe 1", "– "+String(globalCfg.kuehe1Name||globalCfg.kueheName||"Gruppe 1").trim()).replace("– Gruppe 2", "– "+String(globalCfg.kuehe2Name||"Gruppe 2").trim()))}${a ? `<div style="font-size:12px;color:#b36b00">Standard ${fmZahl(std)} ${e}</div>` : ""}</div>
         <div style="white-space:nowrap"><input type="text" inputmode="decimal" id="fm-${k}" value="${fmZahl(fmWert(k))}" style="width:60px" onchange="fmWertSetzen(${fmJs(k)},this)"> <span style="font-size:13px">${e.length>8?"":e}</span></div></div>`; };
   const teil=(name, inhalt)=>`<div class="fm-erw-inhalt" style="display:${fmErwOffen===name?"block":"none"};padding:0 0 6px 14px">${inhalt}</div>`;
   const inhalt=(name, ks)=>{
-    if(name==="Feineinstellungen Rechnung") return `<div style="font-size:12px;color:#666;padding:6px 0">Werte für die Rechnung und das Lernen – nur ändern, wenn du weißt, was sie bewirken.</div>` + ks.map(zeile).join("");
+    if(name==="Feineinstellungen Rechnung") return ks.map(zeile).join("");
     if(!/^Wetter/.test(name)) return ks.map(zeile).join("");
     // Standort: Ort oder PLZ suchen (Open-Meteo, wie das Wetter) – füllt Breite/Länge; die Gradfelder bleiben darunter („genau“)
     const grad=["wetterLat","wetterLon"];
     return ks.filter(k=>!grad.includes(k)).map(zeile).join("") + fmOrtSucheHtml()
-      + `<div style="font-size:12px;color:#666;padding:6px 0 0">genau (Grad):</div>` + ks.filter(k=>grad.includes(k)).map(zeile).join("");
+      + ks.filter(k=>grad.includes(k)).map(zeile).join("");
   };
-  return gruppen.map(([name, ks])=>{ const n=ks.filter(anders).length; return kopf(name, n ? n+" geändert" : ks.length+" Werte", n>0) + teil(name, inhalt(name, ks)); }).join("")
-    + (fmCfg.tierzahlHM===false ? "" : kopf("Herdenmanager", fmCfg.kopplung ? "verbunden" : "", false) + teil("Herdenmanager", fmKopplungHtml()))
+  // ohne Milchkontrolle (Herdenmanager) bleibt der MLP-Check ohne Wirkung → ausblenden
+  return (fmCfg.tierzahlHM===false ? "" : kopf("Herdenmanager", fmCfg.kopplung ? "verbunden" : "", false) + teil("Herdenmanager", fmKopplungHtml()))
+    + gruppen.filter(([name])=>name!=="MLP-Check" || fmMlp).map(([name, ks])=>{ const n=ks.filter(anders).length; return kopf(name, n ? n+" geändert" : "", n>0) + teil(name, inhalt(name, ks)); }).join("")
     + kopf("Standard-Fressmengen (Gruppen ohne Reste)", "", false) + teil("Standard-Fressmengen (Gruppen ohne Reste)", fmStandardTabelleHtml())
     + kopf("Was die App gelernt hat", "", false) + teil("Was die App gelernt hat", fmLernstandHtml());
 }
@@ -6128,6 +6283,8 @@ function fmEigene(){
 function fmStallDa(){ return !!fmStall || fmEigene().length>0; }
 // Woher die Tierzahl kommt (für Knöpfe im Rechner): mit Herdenmanager wie bisher, sonst „Ställe“
 function fmQuelleName(){ return fmStall ? "Herdenmanager" : "Ställe"; }
+// Name der Restmischungs-Karte, wie der Betrieb sie genannt hat (statt fest „Restmischung“)
+function fmRestName(){ return String(globalCfg.restbullenName||"Restmischung").trim() || "Restmischung"; }
 function fmPlaetze(){ return [...(fmStall ? Object.values(fmStall.eintraege||{}).filter(p=>p && !p.entfernt) : []), ...fmEigene()]; }
 function fmPlatz(id){
   if(fmStall && fmStall.eintraege && Object.prototype.hasOwnProperty.call(fmStall.eintraege, id)) return fmStall.eintraege[id];
@@ -6349,7 +6506,6 @@ function fmGruppenHtml(){
     </div>`;
   }).join("");
   return `
-  <h3 style="margin:16px 0 0">Futtergruppen</h3>
   ${tabelle}
   <div class="history-box" id="fm-mischungen" style="margin-top:8px">
     <h3 style="margin-top:0">Mischungen</h3>
@@ -6529,13 +6685,13 @@ function fmOffeneFrage(){
       text:`${fmEsc(g.name)}, ${fmKurz(t.datum)}: Rest ${fmZahl(t.quote.toFixed(1))} % – deutlich anders als an den Tagen davor/danach.`,
       knoepfe:[["Später gefüttert","spaeter"],["Problem (Silage, Mischwagen, Tiere)","problem"],["Alles normal","normal"]] };
     const b=reihe.filter(t=>t.fehlt==="bullen" && !t.antwort && t.datum>=grenze).pop();
-    if(b) return { g, tage:[b.datum], titel:"Normale Bullenration heute – Kühe leergefressen?",
-      text:`${fmEsc(g.name)}: Nach der Mischung vom ${fmKurz(b.datum)} wurde keine Restmischung gespeichert.`,
+    if(b) return { g, tage:[b.datum], titel:`Keine ${fmEsc(fmRestName())} gespeichert – Kühe leergefressen?`,
+      text:`${fmEsc(g.name)}: Nach der Mischung vom ${fmKurz(b.datum)} wurde keine ${fmEsc(fmRestName())} gespeichert.`,
       knoepfe:[["Ja, leergefressen","leer"],["Reste anders verwertet","anders"]] };
     const k=reihe.filter(t=>t.fehlt==="keine").slice(-2);
     if(k.length===2 && k.every(t=>!t.antwort && t.datum>=fmTagPlus(fmIso(new Date()),-4))) return { g, tage:k.map(t=>t.datum),
       titel:"Keine Reste eingetragen – leergefressen oder vergessen?",
-      text:`${fmEsc(g.name)}: Nach den Mischungen vom ${fmKurz(k[0].datum)} und ${fmKurz(k[1].datum)} ist keine Restmischung gespeichert.`,
+      text:`${fmEsc(g.name)}: Nach den Mischungen vom ${fmKurz(k[0].datum)} und ${fmKurz(k[1].datum)} ist keine ${fmEsc(fmRestName())} gespeichert.`,
       knoepfe:[["Leergefressen","leer"],["Vergessen","vergessen"]] };
   }
   return null;
@@ -6681,7 +6837,7 @@ function fmBewertung(g, reihe){
   const hitzeKommt = wm && fmThi(wm.tmax, wm.rh)>=68;
   const b={ proKuh, tage:t ? 1 : 0 };
   if(!t){ b.art="warten"; b.text = seit
-    ? `Rest-Zuschlag jetzt ${fmZahl(fmZuschlag(g))} % · sammelt neue Werte (wartet auf den nächsten Rest)`
+    ? `Rest-Zuschlag jetzt ${fmZahl(fmZuschlag(g))} % · sammelt neue Werte`
     : `sammelt noch Werte (noch kein Rest eingetragen)`; return b; }
   b.quote=t.quote; b.datum=t.datum;
   // Weicht die Zeit bis zum Wiegen deutlich von 24 Std. ab, steht sie dabei (Wert ist schon auf 24 Std. umgerechnet)
@@ -6768,10 +6924,10 @@ function fmVerlaufHtml(g, reihe){
     ${fmDreiZahlenHtml(g, reihe)}
     <div style="font-weight:bold;margin-top:4px">Reste, Temperatur, Regen</div>
     <div style="position:relative;height:240px"><canvas id="fm-chart-reste"></canvas></div>
-    <div style="font-weight:bold;margin-top:12px">Gefressen je Tier <span style="font-weight:normal;color:#666;font-size:13px">· ${f.e}${tm?" und kg TM":""} je Tier/Tag (24 Std.)</span></div>
+    <div style="font-weight:bold;margin-top:12px">Gefressen je Tier und Tag</div>
     ${fmZuletztHtml(g, r)}
     <div style="position:relative;height:200px"><canvas id="fm-chart-gefressen"></canvas></div>
-    ${tm ? `<div style="font-size:13px;color:#666;margin-top:6px">Trockenmasse je Tier/Tag (kg TM, TS der Mischung ${fmZahl((fmTsVon(g.karte)*100).toFixed(1))} %)</div>
+    ${tm ? `<div style="font-size:13px;color:#666;margin-top:6px">Trockenmasse (kg TM)</div>
     <div style="position:relative;height:160px"><canvas id="fm-chart-gefressen-tm"></canvas></div>` : ""}
     ${fmLetzte7Html(g, reihe)}`;
 }
@@ -6782,7 +6938,7 @@ function fmZ1(v){ return fmZahl(v.toFixed(1)); }
 // opt (Gruppen ohne Reste, 03.12.): { k: Feld, leer: Text ohne Werte } – sonst wie bei den Kuhgruppen
 function fmZuletztHtml(g, r, opt){
   const f=opt ? { k:opt.k, e:"kg FM" } : fmFeld(g), mit=r.filter(t=>t[f.k]!=null);
-  if(!mit.length) return `<div style="font-size:13px;color:#666;margin:6px 0">${opt ? opt.leer : "Noch kein Tag mit Rest – gefressen je Tier kommt, sobald eine Restmischung gespeichert ist."}</div>`;
+  if(!mit.length) return `<div style="font-size:13px;color:#666;margin:6px 0">${opt ? opt.leer : `Noch kein Tag mit Rest – kommt, sobald eine ${fmEsc(fmRestName())} gespeichert ist.`}</div>`;
   const o=mit.reduce((s,t)=>s+t[f.k],0)/mit.length;
   // Trockenmasse daneben (gleiche Tage), nur wenn die TS der Mischung bekannt ist
   const mitTm=r.filter(t=>typeof t.jeTierTm==="number"), oTm = mitTm.length ? mitTm.reduce((s,t)=>s+t.jeTierTm,0)/mitTm.length : null;
@@ -6876,9 +7032,9 @@ function fmDreiZahlenHtml(g, reihe){
   const restEuro = restKg>0 && r.total.fm>0 ? restKg*kosten.euro/r.total.fm : null;
   const kachel=(t,w,u)=>`<div style="flex:1;min-width:90px;background:#f4f6f8;border-radius:8px;padding:6px 8px"><div style="font-size:12px;color:#666">${t}</div><div style="font-weight:bold">${w}</div>${u?`<div style="font-size:11px;color:#888">${u}</div>`:""}</div>`;
   return `<div class="fm-drei" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px">
-    ${kachel("Milch möglich / MLP", `${milch!==null?fmZahl(milch.toFixed(1)):"–"} / ${m?fmZahl(m.milchJeKuh.toFixed(1)):"–"} kg`, `<div class="fm-nxp">Energie ${milch!==null?fmZahl(milch.toFixed(1)):"–"} · nXP ${milchN!==null?fmZahl(milchN.toFixed(1)):"–"} kg</div>` + (fe.ausMlp ? `Fett ${fmZahl(fe.fett.toFixed(2))} %, Eiweiß ${fmZahl(fe.eiweiss.toFixed(2))} %` : "Fett/Eiweiß: Standard")
+    ${kachel(fmMlp ? "Milch möglich / MLP" : "Milch möglich", fmMlp ? `${milch!==null?fmZahl(milch.toFixed(1)):"–"} / ${m?fmZahl(m.milchJeKuh.toFixed(1)):"–"} kg` : `${milch!==null?fmZahl(milch.toFixed(1)):"–"} kg`, `<div class="fm-nxp">Energie ${milch!==null?fmZahl(milch.toFixed(1)):"–"} · nXP ${milchN!==null?fmZahl(milchN.toFixed(1)):"–"} kg</div>` + (fe.ausMlp ? `Fett ${fmZahl(fe.fett.toFixed(2))} %, Eiweiß ${fmZahl(fe.eiweiss.toFixed(2))} %` : "Fett/Eiweiß: Standard")
       + (m && fe.ausMlp && typeof m.ecmJeKuh==="number" ? `<div class="fm-ecm">ECM: ${milch!==null?fmZahl(fmEcm(milch, fe.fett, fe.eiweiss).toFixed(1)):"–"} / ${fmZahl(m.ecmJeKuh.toFixed(1))} kg</div>` : ""))}
-    ${kachel("Milchgeld − Futter je Kuh", geld!==null ? fmZahl(geld.toFixed(2))+" €/Tag" : "–", typeof preis==="number" ? `Futter ${fmZahl(kosten.euro.toFixed(2))} €, Milch ${fmZahl(preis)} ct` : "Milchpreis fehlt")}
+    ${!fmMlp ? "" : kachel("Milchgeld − Futter je Kuh", geld!==null ? fmZahl(geld.toFixed(2))+" €/Tag" : "–", typeof preis==="number" ? `Futter ${fmZahl(kosten.euro.toFixed(2))} €, Milch ${fmZahl(preis)} ct` : "Milchpreis fehlt")}
     ${kachel("Reste verwertet", restEuro!==null ? fmZahl(restEuro.toFixed(0))+" €" : "–", restKg>0 ? monatName+" · "+fmZahl(restKg.toFixed(0))+" kg" : monatName)}
   </div>`;
 }
@@ -7015,10 +7171,28 @@ function fmAuswertungHtml(){
   ${fmOhneWerteHtml()}
   ${fmWechselHtml()}
   ${fmKorrekturZeilen()}
+  ${zeilen}
   ${fmOhneHtml()}
-  ${zeilen || `<div class="history-box" style="color:#666">Noch keine Kuhgruppe „mit Restauswertung“ – unten unter „Einrichtung“ anlegen.</div>`}
-  ${offen ? `<div class="history-box" style="margin-top:8px;color:#b36b00;font-weight:bold" onclick="fmEinrichtungZu=false;fmBauen()">${offen===1?"1 Stall ist":offen+" Ställe sind"} noch keiner Futtergruppe zugeordnet</div>` : ""}`;
+  ${offen && fmEinrichtungZu ? `<div class="history-box" style="margin-top:8px;color:#b36b00;font-weight:bold;cursor:pointer" onclick="fmEinrichtungZu=false;fmBauen()">${offen===1?"1 Stall hat":offen+" Ställe haben"} noch keine Mischung ›</div>` : ""}`;
 }
+// Neuer Betrieb (Wunsch Fritz 13.12.: intuitiv): solange etwas fehlt, oben drei Schritte mit ✓ – antippen öffnet die passende Stelle
+function fmErsteSchritte(){
+  const staelle=fmPlaetze().some(p=>p.typ==="stall");
+  const zugeordnet=fmGruppen().some(g=>(g.staelle||[]).length);
+  const futter=Object.keys(fmCfg.komponenten||{}).length>0;
+  return (staelle && zugeordnet && futter) ? null : { staelle, zugeordnet, futter };
+}
+function fmErsteSchritteHtml(){
+  const s=fmErsteSchritte(); if(!s || fmDemo) return "";
+  const schritt=(ok, text, klick)=>`<div class="fm-schritt" style="padding:8px 0;border-bottom:1px solid #eee;cursor:pointer;${ok?"color:#2e7d32":"font-weight:bold"}" onclick="${klick}">${ok?"✓":"○"} ${text}</div>`;
+  return `<div class="history-box" id="fm-erste-schritte" style="margin-bottom:10px;border:2px solid #d97a00">
+    <h3 style="margin-top:0">Einrichten</h3>
+    ${schritt(s.staelle, "Ställe anlegen", "fmEinrichtungZu=false;fmNeuStallOffen=!fmPlaetze().length;fmBauen();fmHinScrollen('fm-staelle')")}
+    ${schritt(s.zugeordnet, "Mischung je Stall wählen", "fmEinrichtungZu=false;fmBauen();fmHinScrollen('fm-staelle')")}
+    ${schritt(s.futter, "Futter eintragen (Berater-PDF oder von Hand)", "fmZu.futtermittel=false;fmBauen();fmHinScrollen('fm-rationen')")}
+  </div>`;
+}
+function fmHinScrollen(id){ setTimeout(()=>{ const e=document.getElementById(id); if(e) e.scrollIntoView({ behavior:"smooth", block:"start" }); },0); }
 // Futter ohne Nährwerte in einer eingeschalteten Ration – deutlich oben im Reiter (Freigabe Fritz 03.12.). Wasser/Salz wie bisher
 // ausgenommen (fmNaehrstoffe). Namen nur für die Anzeige ohne Leerzeichen am Ende; die Suche der Werte bleibt unverändert.
 function fmOhneWerteHtml(){
@@ -7879,14 +8053,14 @@ function fmRationenHtml(){
   const letzte=k=>fmNeuester(komp[k]);
   return `
   <div class="history-box" id="fm-rationen" style="margin-top:10px">
-    <div class="history-header fm-futtermittel-kopf" style="margin-bottom:0" onclick="fmZuUmschalten('futtermittel')">${fmZu.futtermittel ? "▶" : "▼"} Futtermittel</div>
-    <div style="display:${fmZu.futtermittel ? "none" : "block"};margin-top:6px">
+    <div class="history-header fm-futtermittel-kopf" style="margin-bottom:0" onclick="fmZuUmschalten('futtermittel')">${klappPfeil(fmFutterZu())}Futtermittel</div>
+    <div style="display:${fmFutterZu() ? "none" : "block"};margin-top:6px">
     ${schl.length ? `<table class="fm-futtermittel" style="font-size:15px">
       <tr><th style="text-align:left">Futter</th><th>€/t</th><th>TS %</th></tr>
       ${schl.map(k=>{ const x=letzte(k); return `<tr data-futter="${fmEsc(k)}" onclick="fmFutterAendern(${fmJs(k)})" style="cursor:pointer"><td style="text-align:left">${fmEsc(name(k))}</td><td>${typeof x.preis==="number"?fmZahl(x.preis.toFixed(2)):"–"}</td><td>${fmZahl(x.ts.toFixed(1))}${x.ungenau||x.geschaetzt?' <span style="color:#d97a00">≈</span>':""}</td></tr>`; }).join("")}
     </table>
 `
-    : `<div style="font-size:13px;color:#666">Noch keine Werte. Einmal die Berater-Ration (PDF) hochladen oder Futter von Hand eintragen – dann rechnet die App mit Preis, TS, Energie und Eiweiß.</div>`}
+    : ""}
     <button class="save-btn" style="margin-top:8px" onclick="fmPdfFeld().click()">📄 Neues PDF</button>
     <button class="save-btn" id="fm-hand-knopf" style="margin-top:8px" onclick="fmFutterHandOeffnen()">✍️ Futter von Hand</button>
     </div>
@@ -7960,7 +8134,7 @@ function fmFutterHandOeffnen(){
     <label style="display:block;font-size:13px;color:#555">Name
       <input id="fm-hand-name" list="fm-hand-namen" autocomplete="off" maxlength="40" oninput="fmFutterHandVorschau()" style="width:100%;box-sizing:border-box;font-size:16px"></label>
     <datalist id="fm-hand-namen">${namen.map(n=>`<option value="${fmEsc(n)}">`).join("")}</datalist>
-    <div style="font-size:12px;color:#888;margin:2px 0 8px">Name so, wie die Zeile in der Mischung heißt.</div>
+
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px">
       ${FM_HAND_FELDER.map(([k,l])=>feld(k,l)).join("")}
     </div>
@@ -8121,7 +8295,7 @@ function fmVergleichHtml(karte){
       ${zeile("Milchgeld − Futter", w=>zahl(w.geld,2," €"))}
       <tr><td style="text-align:left">Auffällig</td>${spalten.map(s=>`<td>${fmRationHinweise({ komplett:s.komplett }, g).length||"✓"}</td>`).join("")}</tr>
     </table>
-    ${typeof fmCfg.milchpreis!=="number" ? `<div style="font-size:12px;color:#666">Für „Milchgeld − Futter“ den Milchpreis unter Einrichtung eintragen.</div>` : ""}
+
     ${v.map(x=>`<div class="history-box fm-variante" data-variante="${fmEsc(x.id)}" style="margin-top:8px">
       <b>${fmEsc(x.name)}</b>
       ${x.komplett.map((z,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;font-size:14px;padding:2px 0"><span>${fmEsc(z.name)}</span>
@@ -8373,7 +8547,7 @@ function fmStartwertSetzen(gid, feld){
 function fmStartwertFrage(){
   if(!fmStallDa() || fmCfg.tierzahlHM===false) return null;
   const g=fmGruppen().find(x=>x.art!=="rest" && (x.staelle||[]).length && !fmLern(x) && fmGruppeBedarf(x).tm>0);
-  return g ? { art:"startwert", g, titel:`${fmEsc(g.name)}: Wie viel kg lädst du hier heute ungefähr ab?`, text:"Einmal schätzen reicht – danach rechnet die App mit den Tierzahlen aus dem Herdenmanager weiter." } : null;
+  return g ? { art:"startwert", g, titel:`${fmEsc(g.name)}: Wie viel kg lädst du hier heute ungefähr ab?`, text:"" } : null;
 }
 // Korrektur an der Abladen-Zeile: [Nur heute] merkt sich die Abweichung, [Ab jetzt so] setzt den Lernfaktor neu
 const FM_KG_GRENZE=100000;   // höchstens 100 t – größere Eingaben sind Tippfehler (Sicherheitscheck S8)
@@ -8450,13 +8624,13 @@ function fmOhneVerlaufHtml(g){
   const ts=fmTsVon(g.karte), tsText = rm ? "TS je Tag aus Kuh-Resten und Zugemischtem" : ts ? `TS der Mischung ${fmZahl((ts*100).toFixed(1))} %` : "";
   return `<div class="fm-ohne-verlauf" style="font-size:13px;margin-top:6px">
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><span style="flex:1"></span>${[7,30,90].map(n=>knopf(fmZeitraum===n,n+" Tage",`fmZeitraumSetzen(${n})`)).join("")}</div>
-    <div style="font-weight:bold;font-size:15px">Gefressen je Tier <span style="font-weight:normal;color:#666;font-size:13px">· kg FM${tm?" und kg TM":""} je Tier/Tag (24 Std.)</span></div>
+    <div style="font-weight:bold;font-size:15px">Gefressen je Tier und Tag</div>
     ${fmZuletztHtml(g, r, { k:"jeTier24", leer:"Noch kein Tag mit Futterzeit – gefressen je Tier kommt, sobald zweimal mit Uhrzeit gespeichert ist." })}
     <div style="position:relative;height:200px"><canvas id="fm-chart-ohne"></canvas></div>
-    ${tm ? `<div style="color:#666;margin-top:6px">Trockenmasse je Tier/Tag (kg TM, ${tsText})</div>
+    ${tm ? `<div style="color:#666;margin-top:6px">Trockenmasse (kg TM)</div>
     <div style="position:relative;height:160px"><canvas id="fm-chart-ohne-tm"></canvas></div>` : ""}
     ${fmOhneTsHinweis(g)}
-    <div style="font-size:12px;color:#666;margin-top:8px">Wie lange das Futter gereicht hat · Stunden (Strich = 24)</div>
+    <div style="font-size:12px;color:#666;margin-top:8px">Futter gereicht (Stunden)</div>
     <div style="position:relative;height:100px"><canvas id="fm-chart-stunden"></canvas></div>
     ${fmOhneLetzte7Html(g, reihe, tm)}
     <button onclick="fmMengeNeuFestlegen(${fmJs(g.id)})" style="margin-top:8px;font-size:13px">Menge neu festlegen</button>
@@ -8468,7 +8642,7 @@ function fmOhneTsHinweis(g){
   const fehlt=[...new Set(karten.flatMap(k=>{ const r=fmRationVon(k); return r ? r.fehlt : []; }))];
   if(!fehlt.length) return "";
   return `<div class="fm-ohne-ts" style="color:#b36b00;margin-top:6px">Trockenmasse unbekannt – ohne Werte: ${fehlt.map(fmEsc).join(", ")}.
-    <span style="color:#666">Unter „Futtermittel“ das passende Futter antippen und genauso nennen.</span></div>`;
+    </div>`;
 }
 // Tabelle „Letzte 7 Tage“ (heute oben) für Gruppen ohne Reste; Restmischung mit Spalte „davon Kuh-Reste“
 function fmOhneLetzte7Html(g, reihe, tm){
@@ -8498,17 +8672,16 @@ function fmMitFleckvieh(){
 }
 function fmStandardTabelleHtml(){
   const lern=fmGruppen().filter(g=>g.art!=="rest" && fmLern(g)), fv=fmMitFleckvieh();
-  return `<div style="margin-top:14px"><b>Standard-Fressmengen</b> <span style="font-size:12px;color:#666">kg TM je Tier und Tag · ${FM_STANDARD_QUELLE}</span>
+  return `<div style="margin-top:14px"><b>Standard-Fressmengen</b> <span style="font-size:12px;color:#666">kg TM je Tier und Tag</span>
     <div class="fm-standard-tabelle" style="font-size:13px;display:grid;grid-template-columns:1fr auto${fv?" auto":""};gap:4px 8px;align-items:center;margin-top:6px">
       <span></span><span style="color:#666">Holstein</span>${fv?`<span style="color:#666">Fleckvieh</span>`:""}
       ${FM_STANDARD.map(([k,t])=>`<span>${t}</span>
         <input type="text" inputmode="decimal" value="${fmZahl(fmStandardWert(k,false))}" style="width:52px" onchange="fmStandardSetzen(${fmJs(k)},this)">
         ${fv?`<input type="text" inputmode="decimal" value="${fmZahl(fmStandardWert(k,true))}" style="width:52px" onchange="fmStandardSetzen(${fmJs(k+"_fv")},this)">`:""}`).join("")}
     </div>
-    ${fv ? `<div style="margin-top:6px;font-size:13px">Rassecodes Fleckvieh (aus dem Herdenmanager, mit Komma):
+    ${fv && fmStall ? `<div style="margin-top:6px;font-size:13px">Rassecodes Fleckvieh (aus dem Herdenmanager, mit Komma):
       <input value="${fmEsc(fmCfg.fvCodes||"")}" style="width:90px" onchange="fmCfg.fvCodes=this.value.trim();fmSpeichern()"></div>`
-      : `<div style="margin-top:6px;font-size:13px"><a href="#" class="fm-fv-zeigen" onclick="fmFvZeigen=true;fmBauen();return false">Fleckvieh zeigen</a></div>`}
-    ${lern.length ? `<div style="margin-top:8px;font-size:13px"><b>Stand des Lernens</b>${lern.map(g=>`<div>${fmEsc(g.name)}: Faktor ${fmZahl(fmLern(g).faktor.toFixed(2))} (seit ${fmKurz(fmLern(g).seit)})</div>`).join("")}</div>` : ""}
+      : fv ? "" : `<div style="margin-top:6px;font-size:13px"><a href="#" class="fm-fv-zeigen" onclick="fmFvZeigen=true;fmBauen();return false">Fleckvieh zeigen</a></div>`}
   </div>`;
 }
 // Lernfrage: wiederholte „Nur heute“-Korrekturen in dieselbe Richtung → „Du lädst in [Stall] meist 6 % mehr. Annahme anpassen?“
@@ -8618,7 +8791,10 @@ function fmKorrekturZeilen(){
   return z.join("");
 }
 function fmLernstandHtml(){
-  return `<div style="margin-top:10px;font-size:13px"><b>Lernen Regen/Hitze</b>
+  // „Gelerntes“ an einer Stelle (Wunsch Fritz 13.12.): Faktor der Mischungen ohne Reste (früher bei den Standard-Fressmengen)
+  const lern=fmGruppen().filter(g=>g.art!=="rest" && fmLern(g));
+  return (lern.length ? `<div style="margin-top:10px;font-size:13px"><b>Mischungen ohne Reste</b>${lern.map(g=>`<div>${fmEsc(g.name)}: Faktor ${fmZahl(fmLern(g).faktor.toFixed(2))} (seit ${fmKurz(fmLern(g).seit)})</div>`).join("")}</div>` : "")
+    + `<div style="margin-top:10px;font-size:13px"><b>Lernen Regen/Hitze</b>
     <div class="fm-lernstand fm-lernstand-regen">${fmRegenLernText()}</div><div class="fm-lernstand">${fmLernText(fmLernErgebnis("hitze"))}</div>
     <div style="margin-top:6px">Draußen vorgelagert (für den Regenzuschlag):
       <input value="${fmEsc(fmCfg.draussen||"Grassilage, Maissilage")}" style="width:180px" onchange="fmCfg.draussen=this.value.trim();fmSpeichern()"></div><div class="fm-ts-zuordnung">${fmTsZuordnungHtml()}</div></div>`;
@@ -8650,18 +8826,16 @@ function fmBauen(){
       <input type="checkbox" id="fm-haupt" ${fmAn()?"checked":""} onchange="fmHauptschalter(this.checked)">
       Fressmengen-Auswertung
     </label>
-    <div style="font-size:13px;color:#666;margin-top:4px">${fmAn()
-      ? "An: Oben gibt es den Reiter „Fressmenge“."
-      : "Aus: Der Futterrechner arbeitet genau wie bisher. Gespeicherte Daten bleiben erhalten."}</div>
   </div>`;
   // Reiter „Fressmenge“: Unterschalter und Erweitert
   if(!fp) return;
-  if(fmEinrichtungZu===null) fmEinrichtungZu = true;   // startet immer eingeklappt; aufgeklappt bleibt alles wie bisher (Fritz 29.11.)
+  if(fmEinrichtungZu===null) fmEinrichtungZu = true;   // startet immer eingeklappt (Fritz 29.11.); neuer Betrieb: Kasten „Einrichten“ oben öffnet sie
   fp.innerHTML = !fmAn() ? "" : `
+  ${fmErsteSchritteHtml()}
   ${fmAuswertungHtml()}
   ${fmRationenHtml()}
   <div class="history-box" id="fm-einrichtung" style="margin-top:14px">
-    <div class="history-header" style="margin-bottom:0" onclick="fmEinrichtungZu=!fmEinrichtungZu;fmBauen()">${fmEinrichtungZu ? "▶" : "▼"} ⚙ Einrichtung</div>
+    <div class="history-header" style="margin-bottom:0" onclick="fmEinrichtungZu=!fmEinrichtungZu;fmBauen()">${klappPfeil(fmEinrichtungZu)}⚙ Einrichtung</div>
     <div style="display:${fmEinrichtungZu ? 'none' : 'block'};margin-top:6px">
   <div class="history-box">
     <h3 style="margin-top:0">Einstellungen</h3>
@@ -8674,7 +8848,7 @@ function fmBauen(){
   </div>
   ${fmGruppenHtml()}
   <div class="history-box" style="margin-top:10px">
-    <div class="history-header" style="margin-bottom:0" onclick="fmErweitertUmklappen()">${fmErweitertZu ? "▶" : "▼"} Erweitert</div>
+    <div class="history-header" style="margin-bottom:0" onclick="fmErweitertUmklappen()">${klappPfeil(fmErweitertZu)}Erweitert</div>
     <div id="fm-erweitert" style="display:${fmErweitertZu ? 'none' : 'block'};margin-top:6px">
     ${fmErweitertGruppenHtml()}
     <button class="save-btn" style="margin-top:10px" onclick="fmStandard()">Standard wiederherstellen</button>
@@ -8717,11 +8891,25 @@ showTab = function(t){
   if(t==="settings" || t==="fressmenge") fmBauen();
   if(t==="fressmenge"){ fmStallzahlenHolen(); fmWetterHolen(); }
 };
+// Zurück-Taste des Handys (Wunsch Fritz 13.12.2026, nur Bedienung): die Android-App fragt zuerst hier.
+// true = erledigt (Fenster zu / zum Rechner / nach oben); false = nichts mehr zu tun → App geht in den Hintergrund
+function zurueckTaste(){
+  const fenster=[["fm-import", ()=>fmImportSchliessen()], ["fm-hand", ()=>fmFutterHandZu()], ["fm-anders", ()=>fmAndersZu()]];
+  for(const [id, zu] of fenster) if(document.getElementById(id)){ zu(); return true; }
+  const pin=document.getElementById("pinDialog");
+  if(pin && pin.style.display && pin.style.display!=="none"){ const ab=document.getElementById("pinDialog-abbrechen"); if(ab) ab.click(); return true; }
+  const aktiv=document.querySelector(".tab.active");
+  if(aktiv && !/'calc'/.test(aktiv.getAttribute("onclick")||"")){ showTab("calc"); window.scrollTo(0,0); return true; }
+  if(window.scrollY>100){ window.scrollTo({top:0, behavior:"smooth"}); return true; }
+  return false;
+}
 
 // --- Ergänzungen 16.11.2026 (Wünsche Fritz): Zuklappen, Rest-Zuschlag, Zeitstempel, Uhrzeit, Waage gesamt, Futterzeiten, Tastatur ---
 // Zuklappen (Futtermittel, einzelne Futtergruppen) – reine Anzeige, nur im Gerät gemerkt
 let fmZu=(()=>{ try{ return JSON.parse(localStorage.getItem("fmZu")||"{}")||{}; }catch(e){ return {}; } })();
-function fmZuUmschalten(k){ const zu = /^[kl]:/.test(k) ? fmZu[k]!==false : !!fmZu[k]; fmZu[k]=!zu; try{ localStorage.setItem("fmZu", JSON.stringify(fmZu)); }catch(e){} fmBauen(); }
+// „Futtermittel“ (Wunsch Fritz 13.12.): zugeklappt, sobald Futter da ist – außer man hat es selbst aufgeklappt
+function fmFutterZu(){ return typeof fmZu.futtermittel==="boolean" ? fmZu.futtermittel : Object.keys(fmCfg.komponenten||{}).length>0; }
+function fmZuUmschalten(k){ const zu = /^[kl]:/.test(k) ? fmZu[k]!==false : k==="futtermittel" ? fmFutterZu() : !!fmZu[k]; fmZu[k]=!zu; try{ localStorage.setItem("fmZu", JSON.stringify(fmZu)); }catch(e){} fmBauen(); }
 // PDF-Auswahl: Dateifeld liegt außerhalb des Reiters, damit die Tastatur-Taste „Weiter“ nie die Dateiauswahl (Downloads) öffnet
 function fmPdfFeld(){
   let f=document.getElementById("fm-pdf-datei");
@@ -8817,14 +9005,14 @@ buildHistory=function(){
     const z=document.createElement("div");
     z.className="fm-zeit";
     z.style.cssText="font-weight:normal;margin:0 0 10px;cursor:pointer;color:#1b5e20";
-    z.innerHTML = e.zeit ? `🕒 gefüttert um ${fmUhr(e.zeit)} Uhr <span style="color:#666;font-size:13px">(antippen = ändern)</span>` : `🕒 <span style="color:#666">Uhrzeit nachtragen</span>`;
+    z.innerHTML = e.zeit ? `🕒 gefüttert um ${fmUhr(e.zeit)} Uhr <span style="color:#666">✎</span>` : `🕒 <span style="color:#666">Uhrzeit nachtragen</span>`;
     z.onclick=()=>fmZeitAendern(id);
     b.insertAdjacentElement("beforebegin", z);
     if(e.kategorie==="restbullen"){
       const r=document.createElement("div");
       r.className="fm-reste";
       r.style.cssText="font-weight:normal;margin:-6px 0 10px;cursor:pointer;color:#1b5e20";
-      r.innerHTML = e.reste ? `🧺 Reste: ${restQuellen().map(k=>fmEsc(fmRestQuelleName(k))+" "+(typeof e.reste[k]==="number"?fmZahl(e.reste[k]):"–")+" kg").join(" · ")} <span style="color:#666;font-size:13px">(antippen = ändern)</span>` : `🧺 <span style="color:#666">Reste nachtragen</span>`;
+      r.innerHTML = e.reste ? `🧺 Reste: ${restQuellen().map(k=>fmEsc(fmRestQuelleName(k))+" "+(typeof e.reste[k]==="number"?fmZahl(e.reste[k]):"–")+" kg").join(" · ")} <span style="color:#666">✎</span>` : `🧺 <span style="color:#666">Reste nachtragen</span>`;
       r.onclick=()=>fmResteAendern(id);
       b.insertAdjacentElement("beforebegin", r);
     }
@@ -9029,7 +9217,7 @@ function fmLieferungenOrdnen(){
     const kopf=document.createElement("div");
     kopf.className="fm-lieferungen-kopf";
     kopf.style.cssText="padding:10px;margin-bottom:8px;background:#eef3f7;border-radius:8px;font-weight:bold;cursor:pointer";
-    kopf.innerHTML=`${zu?"▶":"▼"} ${fmEsc(name)} <span style="font-weight:normal">· ${liste.length} Lieferung${liste.length===1?"":"en"}, zuletzt ${fmEsc(liste[0].l.datum)}</span>`;
+    kopf.innerHTML=`${klappPfeil(zu)}${fmEsc(name)} <span style="font-weight:normal">· ${liste.length} Lieferung${liste.length===1?"":"en"}, zuletzt ${fmEsc(liste[0].l.datum)}</span>`;
     kopf.onclick=()=>{ fmZu["l:"+a]=!zu; try{ localStorage.setItem("fmZu", JSON.stringify(fmZu)); }catch(e){} buildHistory(); };
     box.appendChild(kopf);
     const inhalt=document.createElement("div"); inhalt.style.cssText=`margin-left:12px;display:${zu?"none":"block"}`;
@@ -9047,7 +9235,7 @@ function fmRestEinstellungOrdnen(){
   h.style.display="none";
   box.style.marginTop="10px";
   const kopf=box.querySelector(".history-header");
-  if(kopf) kopf.innerHTML=`${einstellungZu('restmischung') ? "▶" : "▼"} ${fmEsc(globalCfg.restbullenName)}`;
+  if(kopf) kopf.innerHTML=`${klappPfeil(einstellungZu('restmischung'))}${fmEsc(globalCfg.restbullenName)}`;
   const inhalt=box.querySelector(".klapp-inhalt");
   if(!inhalt) return;
   const erster=[...inhalt.childNodes].find(n=>n.nodeType===3 && n.textContent.includes("Mischung(en) für die Restmischung"));
@@ -9189,7 +9377,7 @@ function fmLieferPreisFeld(){
   if(!z){ z=document.createElement("div"); z.id="fm-liefer-preis-zeile"; z.style.cssText="margin:6px 0"; m.insertAdjacentElement("afterend", z); sel.addEventListener("change", fmLieferPreisFeld); }
   const p=sel.value, alt=fmLetzterPreis(p);
   if(p==="wasser"){ z.innerHTML=""; return; }
-  if(!alt || typeof alt.preis!=="number"){ z.innerHTML=`<span style="font-size:13px;color:#666">Preis: kommt mit der Berater-Ration oder „Futter von Hand“ (Reiter „Fressmenge“)</span>`; return; }
+  if(!alt || typeof alt.preis!=="number"){ z.innerHTML=""; return; }
   z.innerHTML=`Preis <input id="fm-liefer-preis" type="text" inputmode="decimal" value="${fmZahl(alt.preis.toFixed(2))}" style="width:90px"> € je t <span style="font-size:12px;color:#666">zuletzt ${fmZahl(alt.preis.toFixed(2))} €${alt.ab ? " ("+fmKurz(alt.ab)+")" : ""}</span>`;
 }
 const _addLieferungVorPreis=addLieferung;
@@ -9341,7 +9529,7 @@ function fmRegenWaageZeilen(){
     const offen=fmZu["regen:"+k]===false;
     const d=document.createElement("div"); d.className="fm-regen-waage"+(offen?"":" regen-zu"); d.style.cssText="font-size:14px;background:#e3f0fb;border-radius:8px;padding:8px 10px;margin:6px 0";
     // zugeklappt nur eine kleine Zeile (Fritz 29.11.)
-    d.innerHTML=`<div style="cursor:pointer" onclick="fmZu['regen:${k}']=${offen};try{localStorage.setItem('fmZu',JSON.stringify(fmZu))}catch(e){};buildCalc()">${offen ? `▼ 💧 Wegen Regen mehr geladen? <span style="font-size:12px;color:#666">${lernt}</span>` : `💧 ${lernt} <span style="color:#999">›</span>`}</div>`
+    d.innerHTML=`<div style="cursor:pointer" onclick="fmZu['regen:${k}']=${offen};try{localStorage.setItem('fmZu',JSON.stringify(fmZu))}catch(e){};buildCalc()">${offen ? `${klappPfeil(false)}💧 Wegen Regen mehr geladen? <span style="font-size:12px;color:#666">${lernt}</span>` : `💧 ${lernt} <span style="color:#999">›</span>`}</div>`
       + (offen ? `<div style="margin-top:6px">Waage zeigt: ${zeilen.map(({it,i})=>{ const w=werte[k+"|"+i], plan=fmGeplantKg(k,i); return `${fmEsc(futterName(it))} <input type="text" inputmode="decimal" class="fm-regen-kg" data-i="${i}" placeholder="${Math.round(plan)}" value="${typeof w==="number"?Math.round(plan*(1+w/100)):""}" style="width:70px${typeof w==="number"?";background:#e8f5e9":""}" oninput="fmRegenWaage(${fmJs(k)},${i},this,true)" onchange="fmRegenWaage(${fmJs(k)},${i},this)"> kg`; }).join(" · ")}</div>` : "");
     const tot=body.querySelector(".total");
     if(tot) tot.insertAdjacentElement("beforebegin", d); else body.appendChild(d);
@@ -9465,7 +9653,7 @@ function fmWetterKaesten(){
     if(!body || body.querySelector(".fm-wetter-vorschlag")) return;
     let html="";
     if(t && t.datum===heute && t.karten[k]){
-      html=`${t.art==="regen"?"💧 Regen":"🔥 Hitze"}-Anpassung für heute übernommen – morgen wieder normale Ration <button onclick="fmWetterZurueck(${fmJs(k)})" style="font-size:13px">rückgängig</button>`;
+      html=`${t.art==="regen"?"💧 Regen":"🔥 Hitze"}-Anpassung heute <button onclick="fmWetterZurueck(${fmJs(k)})" style="font-size:13px">rückgängig</button>`;
     } else if(v){
       const anz=num(karteK==="restbullen" ? restRechenTiere() : data[k].anz)||0, teile=data[k].items.filter(v.passt).map(it=>{ const pr=v.prozentFuer ? v.prozentFuer(it) : v.prozent; return `${fmEsc(futterName(it))} ${pr>0?"+":"−"}${fmZahl(Math.abs(pr).toFixed(0))} % (${pr>0?"+":"−"}${Math.round(Math.abs(it.kg*anz*pr/100))} kg)`; });
       if(!teile.length) return;
@@ -9557,7 +9745,7 @@ function fmRestNassWaage(){
   const tab=body && body.querySelector("table"); if(!tab || tab.dataset.fmNass) return;
   tab.dataset.fmNass="1";
   tab.querySelectorAll("tr").forEach(tr=>{ const td=tr.children[4]; if(td && td.tagName==="TD"){ const v=parseFloat(td.textContent); if(!isNaN(v)) td.textContent=(v+w).toFixed(1); } });
-  tab.insertAdjacentHTML("afterend", `<div class="fm-rest-nass-waage" style="font-size:13px;color:#555;margin-top:4px">💧 „Summe“ = was die Waage zeigt, mit ${Math.round(w)} kg Regenwasser im Rest</div>`);
+  tab.insertAdjacentHTML("afterend", `<div class="fm-rest-nass-waage" style="font-size:13px;color:#555;margin-top:4px">💧 Summe inkl. ${Math.round(w)} kg Regenwasser im Rest</div>`);
 }
 function fmRestNassUebernehmen(){
   const q=restQuellen(), r=data.restbullen;
@@ -10034,6 +10222,104 @@ function designLieferliste(){
 }
 const _buildHistoryVorDesign=buildHistory;
 buildHistory=function(){ _buildHistoryVorDesign(); designLieferliste(); };
+
+/* === EINSTELLUNGS-GRUPPEN (Wunsch Fritz 13.12.2026): nur Anordnung – rechnet nichts, ändert keine Daten ===
+   Oben antippbare Gruppen (Rationen, Dosierer, Sonstiges, Betrieb & Geräte). Nach jedem buildSettings werden die erzeugten
+   Teile nur in Gruppen-Behälter umgehängt: IDs, Felder und onclick/oninput bleiben dieselben, die Reihenfolge im Seitenaufbau
+   auch (die Reihenfolge auf dem Bildschirm macht CSS „order“). Der Schalter „Fressmengen-Auswertung“ (#module) und der
+   Bereich Betrieb (#betrieb) bleiben eigene Bereiche und werden nur mit ihrer Gruppe gezeigt/versteckt.
+   Auf/Zu nur auf diesem Gerät (localStorage „einstGruppenZu“), Standard: zu. */
+const EINST_GRUPPEN=[
+  { id:"rationen",  symbol:"🥣", titel:"Rationen", text:()=>"Futter je Karte, Reihenfolge, "+globalCfg.restbullenName },
+  { id:"dosierer",  symbol:"⚖️", titel:"Dosierer", text:()=>[globalCfg.agfName, globalCfg.mlfName, globalCfg.wasserName].join(", ")+" · Namen und kg/s" },
+  { id:"sonstiges", symbol:"🔧", titel:"Sonstiges", text:()=>"Bundesland, Karten anzeigen, Fressmenge" },
+  { id:"betrieb",   symbol:"👥", titel:"Betrieb & Geräte", text:()=>"Geräte hinzufügen und entfernen, App weitergeben" },
+];
+let einstGruppenZu=(()=>{ try{ return JSON.parse(localStorage.getItem("einstGruppenZu")||"{}")||{}; }catch(e){ return {}; } })();
+// Automatische Tests setzen window.einstGruppenTestOffen → ohne gemerkten Zustand sind dort alle Gruppen offen
+function einstGruppeZu(id){ return typeof einstGruppenZu[id]==="boolean" ? einstGruppenZu[id] : !window.einstGruppenTestOffen; }
+function einstGruppeUmklappen(id){
+  einstGruppenZu[id]=!einstGruppeZu(id);
+  try{ localStorage.setItem("einstGruppenZu", JSON.stringify(einstGruppenZu)); }catch(e){}
+  einstZustandZeigen();
+}
+function einstKopfHtml(g, order){
+  return `<div class="einst-kopf design-neu" data-gruppe="${g.id}"${order ? ` style="order:${order}"` : ""} role="button" tabindex="0" onclick="einstGruppeUmklappen('${g.id}')"
+    onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();einstGruppeUmklappen('${g.id}')}">
+    <span class="einst-symbol">${g.symbol}</span><span class="einst-titel"><b>${fmEsc(g.titel)}</b><small>${fmEsc(g.text())}</small></span>${klappPfeil(einstGruppeZu(g.id))}</div>`;
+}
+// Zu welcher Gruppe gehört dieses Teil von buildSettings? (null = gehört zum vorigen Teil)
+function einstGruppeVon(n){
+  if(n.nodeType!==1) return null;
+  const t=n.textContent.trim();
+  if(n.tagName==="H3" && t==="Bundesland") return "sonstiges";
+  if(n.tagName==="H3" && t==="AGF / MLF") return "dosierer";
+  if(n.id==="kategorien-wahl") return "sonstiges";
+  if(n.id==="edit-restbullen" || n.id==="restquellen-wahl" || n.id==="rest-ration" || (n.tagName==="H3" && n.classList.contains("editable"))) return "rationen";
+  return null;
+}
+function einstGruppieren(){
+  const s=document.getElementById("settings"); if(!s) return;
+  const lose=[...s.childNodes].filter(n=>!(n.nodeType===1 && (n.classList.contains("einst-teil") || n.classList.contains("einst-kopf"))));
+  if(lose.some(n=>n.nodeType===1 || n.textContent.trim())){
+    s.querySelectorAll(":scope > .einst-kopf").forEach(k=>k.remove());
+    const basis={ rationen:10, dosierer:20, sonstiges:30 }, zaehler={ rationen:0, dosierer:0, sonstiges:0 };
+    let gruppe="rationen", teil=null;   // ganz oben steht „Sortierung“ – sie sortiert die Rationen
+    lose.forEach(n=>{
+      const g=einstGruppeVon(n);
+      if(g && g!==gruppe){ gruppe=g; teil=null; }
+      if(!teil){
+        teil=document.createElement("div"); teil.className="einst-teil"; teil.dataset.gruppe=gruppe;
+        teil.style.order=basis[gruppe]+(++zaehler[gruppe]);
+        n.before(teil);
+      }
+      teil.appendChild(n);
+    });
+    s.insertAdjacentHTML("afterbegin", EINST_GRUPPEN.filter(g=>basis[g.id] && s.querySelector(`:scope > .einst-teil[data-gruppe="${g.id}"]`))
+      .map(g=>einstKopfHtml(g, basis[g.id])).join(""));
+    s.classList.add("einst-gegliedert");
+  }
+  // „Fressmengen-Auswertung“ unter „Sonstiges“, Kopfzeile „Betrieb & Geräte“ über dem Bereich Betrieb
+  const modul=document.getElementById("module");
+  if(modul && modul.previousElementSibling!==s){ s.after(modul); }
+  if(modul) modul.classList.add("einst-aussen");
+  const betrieb=document.getElementById("betrieb");
+  let bk=document.getElementById("einst-betrieb-kopf");
+  if(betrieb && !bk){
+    bk=document.createElement("div"); bk.id="einst-betrieb-kopf"; bk.className="panel einst-aussen";
+    bk.classList.toggle("hidden", s.classList.contains("hidden"));
+    betrieb.before(bk);
+  }
+  if(betrieb) betrieb.classList.add("einst-aussen", "einst-betrieb");
+  if(bk) bk.innerHTML=einstKopfHtml(EINST_GRUPPEN.find(g=>g.id==="betrieb"));
+  // letzte Teile je Gruppe: abschließende Trennlinie weg (nur Aussehen)
+  s.querySelectorAll(":scope > .einst-teil").forEach(t=>t.classList.remove("einst-letzt"));
+  ["rationen","dosierer","sonstiges"].forEach(id=>{ const l=[...s.querySelectorAll(`:scope > .einst-teil[data-gruppe="${id}"]`)].pop(); if(l) l.classList.add("einst-letzt"); });
+  einstZustandZeigen();
+}
+function einstZustandZeigen(){
+  const s=document.getElementById("settings"); if(!s) return;
+  EINST_GRUPPEN.forEach(g=>{
+    const zu=einstGruppeZu(g.id);
+    s.querySelectorAll(`:scope > .einst-teil[data-gruppe="${g.id}"]`).forEach(t=>t.classList.toggle("einst-zu", zu));
+    document.querySelectorAll(`.einst-kopf[data-gruppe="${g.id}"]`).forEach(k=>{
+      k.classList.toggle("einst-offen", !zu); k.setAttribute("aria-expanded", String(!zu));
+      const p=k.querySelector(".klapp-pfeil"); if(p) p.outerHTML=klappPfeil(zu);
+    });
+  });
+  const modul=document.getElementById("module"); if(modul) modul.classList.toggle("einst-zu", einstGruppeZu("sonstiges"));
+  const betrieb=document.getElementById("betrieb"); if(betrieb) betrieb.classList.toggle("einst-zu", einstGruppeZu("betrieb"));
+}
+// Für Tests/Bilder: alle Gruppen auf (nur bis zum Neuladen, nichts gespeichert)
+function einstGruppenAlleOffen(){ EINST_GRUPPEN.forEach(g=>{ einstGruppenZu[g.id]=false; }); einstZustandZeigen(); }
+const _buildSettingsVorGruppen=buildSettings;
+buildSettings=function(){ try{ return _buildSettingsVorGruppen.apply(this, arguments); } finally { fmSicher(einstGruppieren); } };
+const _showTabVorGruppen=showTab;
+showTab=function(t){
+  _showTabVorGruppen(t);
+  const bk=document.getElementById("einst-betrieb-kopf"); if(bk) bk.classList.toggle("hidden", t!=="settings");
+};
+fmSicher(einstGruppieren);
 
 // Start: Freigabe-Link (?approve= / ?deny=), Einladung per QR-Code (?einladung=) oder normale App
 (async()=>{
