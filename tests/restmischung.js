@@ -86,6 +86,7 @@ async function main() {
   page.on("pageerror", e => meldungen.push("SEITENFEHLER: " + e.message));
   await page.clock.setFixedTime(new Date(S1.heute));
   await zugang.vorbereiten(context, page, "emulator");
+  await zugang.neueRechnung(context);
   await page.goto(`http://localhost:${PORT}/?emulator=1`);
   await zugang.warteAufApp(page, "emulator");
   await page.setInputFiles("#backupFile", { name: "b.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(S1.backup)) });
@@ -174,6 +175,7 @@ async function main() {
       B.on("dialog", d => d.accept());
       await B.clock.setFixedTime(new Date(S1.heute));
       await zugang.vorbereiten(ctxB, B, "emulator");
+      await zugang.neueRechnung(ctxB);
       await B.goto(`http://localhost:${PORT}/?emulator=1`);
       const uidB = await B.evaluate(async () => { while (!geraeteUid) await new Promise(r => setTimeout(r, 50)); return geraeteUid; });
       await zugang.geraetEintragenOeffentlich(bid, uidB, "Gerät B");

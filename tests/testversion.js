@@ -54,7 +54,7 @@ async function main() {
     await zugang.vorbereiten(context, page, "emulator");
     return page;
   };
-  const stand = p => p.evaluate(() => gleicherStand({ data: { ...data, restbullen: null }, globalCfg, lagerData, historyData, lieferungen }));
+  const stand = p => p.evaluate(() => gleicherStand({ data: { ...data, restbullen: null, restRation: null /* eigene Ration der Restmischung: entsteht erst mit eingeschalteter Fressmenge */ }, globalCfg, lagerData, historyData, lieferungen }));
 
   // Normale App (Gerät A) mit Daten
   const A = await neueSeite();
@@ -208,7 +208,7 @@ async function main() {
       await zugang.warteAufApp(T, "emulator", true);
       assert.strictEqual(await T.evaluate(() => testEigeneDaten()), true);
       assert((await T.textContent("#testversion-hinweis")).includes("eigene Kopie deiner Daten"));
-      assert.strictEqual(await T.textContent("#sync-status"), "📱 nur auf diesem Gerät");
+      assert.strictEqual(await T.textContent("#sync-status"), "📱 Testdaten");
       const a = JSON.parse(await stand(A)), t = JSON.parse(await stand(T));
       assert.deepStrictEqual(t.data, a.data); assert.deepStrictEqual(t.historyData, a.historyData); assert.deepStrictEqual(t.lagerData, a.lagerData);
     });

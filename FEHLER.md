@@ -123,3 +123,91 @@ in der Restmischung hob das Auffüllen aufs Zielgewicht den Hitze-Abzug wieder a
 Zielgewicht, und bei „zusammen mischen“ kam der Abzug bei Gruppe 2 nicht an. Jetzt wie beim Regen: Ziel mit normaler Ration,
 Abzug nur auf das Dazugeladene; Gruppe 2 bekommt denselben Abzug; History = wirklich gefütterte (kleinere) Menge; „rückgängig“
 stellt alles wieder her. Tage ohne Hitze rechnen gleich.
+
+---
+
+## Große Prüfung vom 24./25.12.2026 – Freigabe Fritz 25.12. („2 ja“ = alle), behoben auf `fressmenge-test`, **noch nicht live**
+
+Beschreibung der Fehler: `PRUEFBERICHT.md` (F1–F20 Abschnitt 2, R1–R9 Abschnitt 3).
+
+| Nr. | Kurz | Behoben in | Test |
+|---|---|---|---|
+| R1–R9 | Rechenfehler („6.000“, Feiertage im Bestelldatum, „Gesamt (kilo)“ antippen, alter Rationswechsel, Regen bei zusammen gemischt, Bullen ohne Wiegung, Summe beim Aufwerten, leere Mischung, Kleinigkeiten) | 03445b2 | `rechenfehler.js` |
+| F1–F6, F16–F20 | Daten sicher: abgleichen je Feld, berichtigte History kommt an, voller Speicher wird gemeldet, ehrliche Anzeige, Betriebswechsel, Sonderzeichen in Namen, Bullen-Lager | 9df8ec2 | `daten-sicher.js` |
+| F13–F15 | Start ohne Internet, E-Mail-Dienst nicht erreichbar | 95b14a1 | `offline.js` |
+| F7–F12 | ein Tipp genügt, Eingabe beim Schließen, Löschen fragt, unvollständiges Backup, Regen von gestern, Minus-Tierzahl | 1705cab | `bedienung.js` |
+
+**Beim Bauen zusätzlich gefunden und behoben:**
+- **N1 – Eingabe direkt vor dem Schließen/Neuladen ging verloren** (auch jetzige App): Ein Rest von Sekundenbruchteilen, in dem die
+  Änderung weder beim Server noch im Offline-Speicher war. Jetzt merkt sich das Gerät jede Änderung, bis sie sicher angekommen ist,
+  und schickt sie beim nächsten Öffnen nach (1705cab, `daten-sicher.js`).
+- **N2 – Teil-Backup vom Bereich Bullen hätte beim Laden alle Lieferungen gelöscht** (nur Testversion, nur bei gemeinsamem Lager): 1705cab.
+- **N3 – Alte und neue Fassung gleichzeitig:** Die jetzige App schickt Rationen und Einstellungen immer im Ganzen. War ein altes Gerät offline,
+  drehte es damit neuere Werte der anderen Geräte still zurück. Die neue Fassung erkennt das und bietet „Neuere Werte zurückholen“ an
+  (3d03397, nach der Gegenprüfung verbessert, `alt-und-neu.js`). Vorbei, sobald alle Geräte die neue Fassung haben.
+- **N4 – Ganz neuer Betrieb:** Das zweite Gerät konnte die ersten Eingaben des ersten mit leeren Rationen überschreiben (`daten-sicher.js`).
+- **N5 – Restmischung klappte nach jedem Neuladen auf** (nur Testversion, Folge von Paket 1): behoben (`fm-rechner-zuklappen.js`).
+
+**Von der unabhängigen Gegenprüfung gefunden und behoben** (Test `gleichzeitig.js`, wenn nichts anderes dabeisteht):
+- **G1** Uhr eines Geräts geht mehr als 1 Tag vor → Einstellungen sprangen endlos hin und her und hätten den kostenlosen Tagesvorrat verbraucht.
+- **G2** Altes Gerät dreht Werte zurück: auch bei mehrmaligem Ändern, geleerten Listen und einem dritten Gerät dazwischen erkannt; eine
+  bewusste Eingabe am alten Gerät wird höchstens einmal überschrieben, dann wird gefragt (`alt-und-neu.js`).
+- **G3** (auch jetzige App) Zwei Geräte löschen denselben Eintrag/dieselbe Lieferung → Futter wurde doppelt zurückgebucht.
+- **G4** (auch jetzige App) App zweimal im selben Browser offen → ein Lagerabzug ging verloren.
+- **G5** (auch jetzige App) Zwei Geräte ändern verschiedene Futter derselben Karte → eine Änderung verschwand still.
+- **G6** „Speicher voll“ verschwand sofort wieder. **G7** (auch jetzige App) Beschädigtes Backup legte den Betrieb lahm, jetzt abgelehnt.
+- **G8** Backup von einem Regentag ohne Fressmenge-Einstellungen: die nassen Mengen blieben für immer. **G9** Text aus Backups/anderen
+  Geräten konnte als Seitencode laufen (Rechner-Verlauf, Warnstufen). **G10** Selbst-Update lud mitten in „Stall hinzufügen“.
+- **G11** (beim Testen gefunden) Mit eingeschalteter Fressmenge hätte sich die App im laufenden Betrieb nie selbst aktualisiert.
+
+**Zweite Gegenprüfung (auf 545d32b) gefunden und behoben** (Test `gleichzeitig.js`):
+- **H1** Eigene neue Eingabe sprang auf die vorherige zurück, wenn das andere Gerät im selben Augenblick eine andere Zeile änderte.
+- **H2** Zwei Fenster desselben Geräts löschen denselben Eintrag → Futter wurde doppelt zurückgebucht.
+- **H3** Umsortiert auf dem einen, geändert (0 kg, umbenannt) auf dem anderen Gerät → ein Futter verschwand oder stand doppelt.
+- **H4** Backup am selben Regentag geladen, Fressmenge-Einstellungen „Nein“ → die Karte glaubte weiter, der Regen sei eingerechnet, und
+  „Speichern“ schrieb zu wenig (952 statt 1000 kg) in die History.
+- **H5** Backup mit einer Lieferung ohne Menge ließ die History abstürzen, jetzt wird es abgelehnt.
+- **H6** Es gilt jetzt immer, was zuletzt **eingetippt** wurde, nicht was zuletzt ankommt (Gerät war ohne Netz, App sofort geschlossen).
+- **H7** Ändern zwei Geräte denselben Wert, ohne voneinander zu wissen, gilt der spätere. Wer den früheren eingetippt hat, bekommt im
+  Rechner einen Hinweis mit beiden Werten und den Knöpfen „Meine Eingabe nehmen“ / „So lassen“.
+
+**Dritte Gegenprüfung (auf 6e001bd):** Der Helfer fand zwei schwere Folgefehler der zweiten Runde (Futter in eine andere Zeile umgezogen →
+wieder gelöscht; neues Futter in leerer Zeile verschwand). Ursache war, dass Eingaben je Zeilennummer gemerkt wurden. Umgebaut: gemerkt wird je
+**Futtername**, die Reihenfolge extra. Damit auch behoben:
+- **H8** Umsortiert und eingetippt auf dem einen, ohne Netz getippt auf dem anderen → Menge und Reihenfolge bleiben.
+- **H9** Regenzuschlag von gestern fällt von selbst weg → überschreibt keine Eingabe eines anderen Geräts mehr.
+- **H10** (auch jetzige App) Zahl eingetippt und gleich zurückgestellt, während vom anderen Gerät etwas ankam → das Gerät blieb auf altem Stand.
+- **H11** Vom Berater-PDF hinzugefügte Futterzeile ging verloren, wenn ein anderes Gerät danach seinen alten Stand schickte.
+
+**Sichtbarer Unterschied bei „Fressmenge aus“:** In der leeren Restmischung steht „-“ statt „0 min 0 s“ (Folge von D1, Freigabe 29.11.).
+
+**Bekannt, nicht behoben:** Zwei Geräte tragen dieselbe Lieferung ein → sie steht zweimal da (sichtbar, einen Eintrag löschen).
+Restmischung mit so kleinem Zielgewicht, dass 0 Tiere herauskommen: jedes Futter bekommt das volle Zielgewicht (auch jetzige App) – **Rechenfehler,
+Fritz entscheidet**. Der Kasten „Reste nass“ erscheint erst über 0,5 % Zuschlag (beim Startwert also nicht).
+Gruppenliste und Regenzuschlag der Fressmenge gelten je als ein Stück: Ändern zwei Geräte gleichzeitig daran, gilt der letzte Stand.
+**Vierte Gegenprüfung (auf 818415b):** Alle bisherigen Punkte behoben, aber drei neue Fehler gefunden (nur auf diesem Rechner, nie online). Behoben:
+- **H12** Futter mit Sonderzeichen aus dem Berater-PDF (z. B. `'GVO-frei'`) oder ein unpassender Vermerk → Zeilen vermehrten sich endlos. Namen werden
+  jetzt überall gereinigt, unpassende Vermerke übergangen, dazu eine Notbremse (höchstens 30 Berichtigungen je Minute).
+- **H13** Zwischennamen beim Tippen („Mais“ auf dem Weg zu „Mais 2. Schnitt“) galten nach 0,4 s als Eingabe. Im Namensfeld wird jetzt erst nach 3 s Pause
+  oder beim Verlassen des Felds geschickt.
+- **H14** Dasselbe Futter auf zwei Geräten verschieden umbenannt → stand doppelt da (3250 statt 2250 kg), ohne Hinweis. Jedes Futter trägt jetzt seine
+  Herkunft; es gilt die spätere Eingabe, das andere Gerät bekommt den Hinweis.
+- **H15** Kam die Änderung des anderen Geräts genau beim Schließen der App an, fehlte beim nächsten Öffnen der Hinweis.
+
+**Letzte Gegenprüfung (auf e08f5f7):** Endlosschleife, Zwischennamen und doppeltes Futter bestätigt behoben. Zwei Folgefehler gefunden und behoben:
+- **H16** Zwei gleich benannte Zeilen direkt nacheinander umbenannt → eine verschwand.
+- **H17** „Meine Eingabe nehmen“ nahm in einem seltenen Fall ein eigenes Futter mit heraus.
+Bleibt so (selten, immer mit Hinweis): Ein Futter wird durch ein ganz anderes überschrieben, während ein anderes Gerät ohne Netz die alte Menge ändert →
+eins der beiden fällt heraus, „Meine Eingabe nehmen“ holt es zurück.
+
+**Rechenfehler R10 und R11 (freigegeben und behoben 26.12.2026, nur in der Testversion):**
+- **R10** ✅ (nur Fressmenge) Vorschlag zwischen 0 und 1 Uhr nachts (Sommer bis 2 Uhr) übernommen, Mischung von gestern ohne Uhrzeit: Die Änderung zählt als
+  „gestern gemacht“. Beispiel Rest 7 %, Zuschlag 4 % → 1 % übernommen: App schlägt noch einmal −1 % vor; richtig wäre „schon gesenkt auf 1 %“.
+  Ursache: `fmZuschlagBei` nimmt das Datum in Weltzeit. Jetzt gilt der hiesige Tag.
+- **R11** ✅ (auch jetzige App) Restmischung mit sehr kleinem Zielgewicht, sodass 0 Tiere herauskommen. Beispiel 12 Mais + 7 Gras + 1 Stroh je Tier, Ziel 8 kg:
+  vorher 8 kg je Futter, zusammen 24 kg; jetzt 4,8 / 2,8 / 0,4, zusammen 8 kg. Betraf in der Testversion nur „Fressmenge aus“.
+
+**Alte und neue App gleichzeitig:** Tippt ein altes Gerät im selben Augenblick (oder ohne Netz) in derselben Karte, kann seine Eingabe verloren
+gehen – seltener als heute mit zwei alten Geräten, vorbei, sobald alle neu geladen haben. Löschen alt und neu denselben Eintrag, bucht das Lager doppelt zurück.
+Derselbe **History-Eintrag** wird auf zwei Geräten gleichzeitig berichtigt → es gilt eine Fassung, ohne Hinweis. Geht die Uhr eines Geräts
+falsch vor, kann seine Eingabe eine spätere von einem Gerät ohne Netz schlagen (mit Hinweis dort).

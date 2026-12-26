@@ -86,6 +86,7 @@ async function main() {
   page.on("pageerror", e => meldungen.push("SEITENFEHLER: " + e.message));
   await page.clock.setFixedTime(new Date(S1.heute));
   await zugang.vorbereiten(context, page, "emulator");
+  await zugang.neueRechnung(context);
   await page.goto(`http://localhost:${PORT}/?emulator=1`);
   await zugang.warteAufApp(page, "emulator");
   await page.setInputFiles("#backupFile", { name: "b.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(S1.backup)) });

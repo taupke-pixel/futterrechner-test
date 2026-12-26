@@ -15,6 +15,7 @@ const { chromium } = require("playwright");
 const { starteServer } = require("./server");
 const szenarien = require("./szenarien");
 const zugang = require("./zugang");
+const { mitFreigaben } = require("./freigaben");
 
 const BASIS_COMMIT = "d250375";
 const ERWARTET = path.join(__dirname, "erwartet");
@@ -95,7 +96,7 @@ async function laufeSzenario(browser, url, sz, modus) {
     await page.setInputFiles("#backupFile", {
       name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(sz.backup))
     });
-    await page.waitForFunction(() => document.querySelector("#calc .category") !== null);
+    await page.waitForFunction(() => document.querySelector("html:not(.laedt) #calc .category") !== null);
     await page.waitForTimeout(300);
     await halte("nach-backup-laden");
   }
@@ -203,8 +204,11 @@ function vergleiche(a, b, pfad, fehler) {
   }
 }
 
+// Die Erwartung ist die jetzige richtige App (main); nur s3-leer enthält die am 29.11./25.12. freigegebene Meldung „Nichts zu speichern“ statt leerer Einträge.
+// Von Fritz freigegebene Korrekturen werden umgerechnet (tests/freigaben.js), die gespeicherte Erwartung bleibt.
+
 async function main() {
-  const basis = process.argv.includes("--basis");
+  const basis =process.argv.includes("--basis");
   const festschreiben = process.argv.includes("--festschreiben");
   let wurzel = path.join(__dirname, "..");
   if (basis) {
@@ -232,7 +236,7 @@ async function main() {
         console.log(`✔ ${sz.name}: Basis gespeichert (${erg.schritte.length} Schritte)`);
         continue;
       }
-      const soll = JSON.parse(fs.readFileSync(datei, "utf8"));
+      const soll = mitFreigaben(JSON.parse(fs.readFileSync(datei, "utf8")));
       const fehler = [];
       soll.schritte.forEach((s, i) => vergleiche(s, erg.schritte[i] || {}, `${sz.name}/${s.schritt}`, fehler));
       vergleiche(ohneIds(soll.backupVorNeuladen), ohneIds(erg.backupVorNeuladen), `${sz.name}/backup-vor-neuladen`, fehler);

@@ -32,6 +32,7 @@ async function betriebRoh(bid) {
   return t.join("\n");
 }
 
+const KOPIE_NICHT_HOCH_TEST = ["kopieMerker", "datenBetrieb", "cloudLeer", "standVon", "nochOffen", "neueWerte"];
 async function main() {
   const server = await starteServer(path.join(__dirname, ".."), PORT);
   const browser = await chromium.launch();
@@ -45,6 +46,7 @@ async function main() {
     const page = await context.newPage();
     page.meldungen = []; page.antwort = null;
     page.on("dialog", d => { page.meldungen.push(d.message()); d.type() === "prompt" ? d.accept(page.antwort === null ? "" : page.antwort) : d.accept(); });
+    page.on("console", m => { if (/^Gemeinsame Testdaten/.test(m.text())) console.log("   [" + m.text() + "]"); });
     page.on("pageerror", e => page.meldungen.push("SEITENFEHLER: " + e.message));
     await zugang.vorbereiten(context, page, "emulator");
     return page;
@@ -123,7 +125,9 @@ async function main() {
     });
 
     await pruefe("Kühe + Gruppe 2 zusammen speichern: zwei Einträge (Kühe, Gruppe 2) mit Uhrzeit; Lager sinkt genau um deren AGF/MLF/Wasser; doppelt speichern gesperrt", async () => {
-      await T.evaluate(() => { data.kuehe.anz = 38.5; data.kuehe2.anz = 57.2; save(); buildCalc(); });
+      await T.evaluate(() => { data.kuehe.anz = 38.5; data.kuehe2.anz = 57.2;
+        // Gruppe 2 braucht eine Ration – ohne wird seit R8 (25.12.) kein leerer Eintrag mehr gespeichert
+        [["Maissilage", 18], ["Grassilage", 8]].forEach(([name, kg], i) => Object.assign(data.kuehe2.items[i], { name, kg })); data.kuehe2.items.find(i => i.type === "agf").kg = 2; save(); buildCalc(); });
       const vor = await lager();
       const r = await T.evaluate(() => { const n = historyData.length; zusammenSpeichern(); return { neu: historyData.length - n, e: historyData.slice(0, 2) }; });
       assert.strictEqual(r.neu, 2);
@@ -238,14 +242,15 @@ async function main() {
 
     await pruefe("Backup zurückspielen nach „Browserverlauf gelöscht“: History, Lager, Lieferungen, Rationen UND Fressmenge-Einrichtung (Futtergruppen, Rest-Zuschlag), gemerkte Tage sind wieder da", async () => {
       const vorher = JSON.parse(await gesamtStand());
-      await T.evaluate(() => { const g = fmCfg.gruppen.find(x => x.karte === "kuehe"); g.zuschlag = 10; localStorage.setItem("fressmenge", JSON.stringify(fmCfg)); });
+      await T.evaluate(() => { const g = fmCfg.gruppen.find(x => x.karte === "kuehe"); g.zuschlag = 10; fmSpeichern(); });   // richtiger Speicherweg (sonst setzt der Abgleich mit dem Betrieb den Wert zurück)
+      await T.waitForTimeout(3000);
       const mitZuschlag = JSON.parse(await gesamtStand());
       const [dl] = await Promise.all([T.waitForEvent("download"), T.evaluate(() => exportBackup())]);
       const datei = await dl.path();
       // Gerät „leer“: Fressmenge-Einrichtung und gemerkte Tage weg, History/Lager verändert
       await T.evaluate(() => { fmCfg.gruppen = []; fmTage = {}; localStorage.setItem("fressmenge", JSON.stringify(fmCfg)); localStorage.setItem("fmTage", "{}"); historyData = historyData.slice(5); saveHistoryStorage(); lagerData.agf.bestand = 1; saveLagerStorage(); });
       await T.setInputFiles("#backupFile", datei);
-      await T.waitForFunction(() => fmCfg.gruppen.length === 2, null, { timeout: 15000 });
+      await T.waitForFunction(n => fmCfg.gruppen.length === 2 && historyData.length === n, mitZuschlag.historyData.length, { timeout: 15000 });
       const neu = JSON.parse(await gesamtStand());
       assert.deepStrictEqual(neu.historyData, mitZuschlag.historyData, "History");
       assert.deepStrictEqual(neu.lagerData, mitZuschlag.lagerData, "Lager");
@@ -262,15 +267,26 @@ async function main() {
 
     await pruefe("Testkopie: ALLES aus dem Gerätespeicher der Testversion liegt im Testbereich test/{Betrieb}/kopie und lässt sich 1:1 zusammensetzen; Fehlerprotokoll dabei", async () => {
       await T.evaluate(() => { fmFehlerMerken("Probe-Fehler"); localStorage.setItem("history", JSON.stringify(historyData)); localStorage.setItem("grossTest", "x".repeat(1600000) + "ENDE"); });
-      await T.evaluate(() => fmKopieHochladen());
-      const geraet = await T.evaluate(() => { const roh = Storage.prototype.key, e = {}; for (let i = 0; i < localStorage.length; i++) { const n = roh.call(localStorage, i); if (n && n.indexOf("fmtest:") === 0) e[n.slice(7)] = localStorage.getItem(n.slice(7)); } return e; });
-      const r = await fetch(`${FS_URL}/test/${bid}/kopie?pageSize=300`, { headers: { Authorization: "Bearer owner" } });
-      const docs = (await r.json()).documents || [];
-      const teile = {};
-      docs.forEach(d => { const f = d.fields; if (!f.teil) return; const k = f.schluessel.stringValue; (teile[k] = teile[k] || [])[+(f.teil.integerValue || 0)] = f.wert.stringValue || ""; });
-      const kopie = Object.fromEntries(Object.entries(teile).map(([k, l]) => [k, l.join("")]));
-      const fehlt = Object.keys(geraet).filter(k => kopie[k] !== geraet[k]);
-      assert.deepStrictEqual(fehlt, [], "fehlt oder anders: " + fehlt.join(", "));
+      // erst holen, dann hochladen (gemeinsame Testdaten, 22.12.): warten, bis das Gerät bereit ist und kein Hochladen mehr läuft
+      await T.waitForFunction(() => testGemeinsamBereit && !fmKopieLaeuft, null, { timeout: 60000 });
+      // Lag eben noch ein Hochladen in der Luft, holt die App erst und lädt dann hoch – deshalb bis zu 40 s auf den gleichen Stand warten
+      await T.evaluate(() => fmKopieAnstossen(true));
+      // Wetter und Auf/Zu der Karten gehören zum Gerät und lösen allein kein Hochladen aus (kopieTeile) → nicht mitvergleichen
+      const ohneGeraetesachen = (k, text) => { if (!/fmTage$|futter$/.test(k) || !text) return text; const o = JSON.parse(text); Object.keys(o).forEach(d => { if (o[d] && typeof o[d] === "object") { delete o[d].wetter; delete o[d].collapsed; if (/fmTage$/.test(k) && !Object.keys(o[d]).length) delete o[d]; } }); return JSON.stringify(o); };
+      let docs, kopie, fehlt, genau = "";
+      for (const ende = Date.now() + 40000; ;) {
+        const geraet = await T.evaluate(() => { const roh = Storage.prototype.key, e = {}; for (let i = 0; i < localStorage.length; i++) { const n = roh.call(localStorage, i); if (n && n.indexOf("fmtest:") === 0) e[n.slice(7)] = localStorage.getItem(n.slice(7)); } return e; });
+        const r = await fetch(`${FS_URL}/test/${bid}/kopie?pageSize=300`, { headers: { Authorization: "Bearer owner" } });
+        docs = (await r.json()).documents || [];
+        const teile = {};
+        docs.forEach(d => { const f = d.fields; if (!f.teil) return; const k = f.schluessel.stringValue; (teile[k] = teile[k] || [])[+(f.teil.integerValue || 0)] = f.wert.stringValue || ""; });
+        kopie = Object.fromEntries(Object.entries(teile).map(([k, l]) => [k, l.join("")]));
+        fehlt = Object.keys(geraet).filter(k => !KOPIE_NICHT_HOCH_TEST.includes(k) && ohneGeraetesachen(k, kopie[k]) !== ohneGeraetesachen(k, geraet[k]));   // Merker der gemeinsamen Testdaten gehören zum Gerät
+        genau = fehlt.map(k => { const a = geraet[k] || "", b = kopie[k] || ""; let i = 0; while (i < a.length && a[i] === b[i]) i++; return `${k} (Gerät ${a.length}, Kopie ${b.length} Zeichen): Gerät …${a.slice(Math.max(0, i - 60), i + 160)} | Kopie …${b.slice(Math.max(0, i - 60), i + 160)}`; }).join(" · ");
+        if (!fehlt.length || Date.now() > ende) break;
+        await T.waitForTimeout(1000);
+      }
+      assert.deepStrictEqual(fehlt, [], "fehlt oder anders: " + genau);
       for (const k of ["futter", "gCfg", "history", "lager", "lieferungen", "fressmenge", "fmTage", "fmFehler"]) assert(k in kopie, k + " fehlt in der Kopie");
       assert(JSON.parse(kopie.fmFehler).some(x => x.text === "Probe-Fehler"));
       assert(docs.some(d => d.name.endsWith("/_stand")), "_stand fehlt");

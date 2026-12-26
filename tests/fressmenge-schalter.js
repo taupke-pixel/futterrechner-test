@@ -30,7 +30,7 @@ async function main() {
   };
   // wasserName/wasserKg ausgenommen: nach dem Laden eines alten Backups ergänzt die App sie kurz danach (FEHLER.md F13)
 
-  const stand = p => p.evaluate(() => gleicherStand({ data: { ...data, restbullen: null }, globalCfg: { ...globalCfg, wasserName: undefined, wasserKg: undefined, kuehe2Name: undefined, kuehe2Modus: undefined }, lagerData, historyData, lieferungen }));
+  const stand = p => p.evaluate(() => gleicherStand({ data: { ...data, restbullen: null, restRation: undefined }, globalCfg: { ...globalCfg, wasserName: undefined, wasserKg: undefined, kuehe2Name: undefined, kuehe2Modus: undefined }, lagerData, historyData, lieferungen }));
   // Die offene Frage der App (#fm-frage, festes Fenster unten) liegt über dem unteren Seitenende. Vor Klick/Eingabe das Ziel
   // in die Bildschirmmitte holen – sonst landet Playwright unter dem Fenster und wartet 30 s (Test-, kein App-Problem).
   const mitte = (p, sel) => p.locator(sel).first().evaluate(e => e.scrollIntoView({ block: "center" }));
@@ -111,7 +111,7 @@ async function main() {
     });
 
     await pruefe("Standard wiederherstellen setzt alle Werte zurück; Unterschalter ausschaltbar", async () => {
-      await mitte(A, "text=Standard wiederherstellen"); await A.click("text=Standard wiederherstellen");
+      await mitte(A, "button[onclick='fmStandard()']"); await A.click("button[onclick='fmStandard()']");
       assert.strictEqual(await A.evaluate(() => fmWert("restZuschlag")), 4);
       assert.deepStrictEqual(await A.evaluate(() => fmCfg.werte), {});
       await A.uncheck("#fm-regen");

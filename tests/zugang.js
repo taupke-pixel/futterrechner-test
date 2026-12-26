@@ -16,13 +16,34 @@ function urlZusatz(modus) {
   return modus === "emulator" ? "?emulator=1" : "";
 }
 
+// Bibliotheken (Firebase, QR-Code) aus einem Zwischenspeicher auf diesem PC: ein Aussetzer im Internet lässt sonst zufällig einen Test
+// scheitern (die App startet ohne diese Dateien nicht). Beim ersten Mal wird geladen, danach aus tests/.tmp/bibliotheken gelesen.
+const BIBLIOTHEKEN = path.join(__dirname, ".tmp", "bibliotheken");
+async function bibliothek(url) {
+  const datei = path.join(BIBLIOTHEKEN, url.replace(/^https?:\/\//, "").replace(/[^a-zA-Z0-9.-]/g, "_"));
+  if (fs.existsSync(datei) && fs.statSync(datei).size > 1000) return fs.readFileSync(datei);
+  for (let i = 0; i < 5; i++) {
+    try { const a = await fetch(url); if (a.ok) { const b = Buffer.from(await a.arrayBuffer()); fs.mkdirSync(BIBLIOTHEKEN, { recursive: true }); fs.writeFileSync(datei, b); return b; } } catch (e) { }
+    await new Promise(f => setTimeout(f, 1000));
+  }
+  return null;
+}
+async function bibliothekenZwischenspeichern(context) {
+  await context.route(/gstatic\.com\/firebasejs\/.*\.js|cdnjs\.cloudflare\.com\/ajax\/libs\/.*\.js/, async route => {
+    const b = await bibliothek(route.request().url());
+    if (b) await route.fulfill({ contentType: "text/javascript", headers: { "Access-Control-Allow-Origin": "*" }, body: b }); else await route.continue();
+  });
+}
+
 async function vorbereiten(context, page, modus) {
+  await bibliothekenZwischenspeichern(context);
   // E-Mails werden im Test nie verschickt
+  await context.addInitScript(() => { window.__mails = []; });   // EmailJS wird erst beim Abschicken geladen (Paket 5)
   await context.route(/emailjs-com/, route =>
-    route.fulfill({ contentType: "text/javascript", body: "window.__mails=[];window.emailjs={init(){},send(s,t,p){window.__mails.push(p);return Promise.resolve({})}};" }));
+    route.fulfill({ contentType: "text/javascript", body: "window.__mails=window.__mails||[];window.emailjs={init(){},send(s,t,p){window.__mails.push(p);return Promise.resolve({})}};" }));
   // Einstellungs-Gruppen (13.12.2026) im Test von Anfang an offen, damit die Tests die Felder wie bisher bedienen können
   // (gemerkter Zustand im Gerät hat Vorrang; tests/einst-gruppen.js prüft das Auf-/Zuklappen selbst)
-  await context.addInitScript(() => { window.einstGruppenTestOffen = true; });
+  await context.addInitScript(() => { window.einstGruppenTestOffen = true; window.einfuehrungTestAus = true; });   // Einführung (22.12.) im Test aus
   // Rechner-Übersicht (18.12.2026: nach Speichern zuklappen, Haken, nur eine Karte offen, Stall 1 schmal) im Test aus,
   // damit die Anzeige wie in der alten Fassung bleibt (Vergleichstests); tests/fm-rechner-zuklappen.js prüft sie selbst
   await context.addInitScript(() => { window.rechnerUebersichtTestAus = true; });
@@ -82,7 +103,7 @@ async function warteAufApp(page, modus, schonEingetragen) {
     zustand.set(page, { betriebId, uid });
     await page.reload();
   }
-  await page.waitForFunction(() => document.querySelector("#calc .category") !== null && document.getElementById("backupFile"), null, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelector("html:not(.laedt) #calc .category") !== null && document.getElementById("backupFile"), null, { timeout: 30000 });
 }
 
 async function vorNeuladen(page, modus) {
@@ -103,6 +124,7 @@ async function zweitesGeraet(browser, ersteSeite, url, sz, modus, schnappschuss)
   const page = await context.newPage();
   page.on("dialog", d => d.accept());
   await page.clock.setFixedTime(new Date(sz.heute));
+  if (neueRechnungAn) await neueRechnung(context);
   await vorbereiten(context, page, modus);
   await page.goto(url);
   const uid = await warteAufUid(page);
@@ -130,8 +152,17 @@ async function verwaltungsPinSetzen(betriebId, pin) {
   });
 }
 
+// Neue Rechenwege ohne die Fressmenge-Anzeige (so rechnet der Bereich Bullenmast, wenn dort die Fressmenge aus ist): alte Felder, neue Rechnung.
+// Im Bereich Milchvieh gibt es das seit 25.12.2026 nicht mehr (aus = wie die normale App) – hier für die Tests der Rechnung. Vor page.goto aufrufen.
+let neueRechnungAn = false;   // gilt dann auch für das zweite Gerät (zweitesGeraet)
+async function neueRechnung(context) {
+  neueRechnungAn = true;
+  await context.addInitScript(() => document.addEventListener("DOMContentLoaded", () => { neuAn = () => true; }));
+}
+
 module.exports = {
+  neueRechnung,
   verwaltungsPinSetzen,
-  erkenneModus, urlZusatz, vorbereiten, warteAufApp, vorNeuladen, zweitesGeraet, aufraeumen,
+  erkenneModus, urlZusatz, vorbereiten, warteAufApp, warteAufUid, vorNeuladen, zweitesGeraet, aufraeumen,
   geraetEintragenOeffentlich: geraetEintragen, adminSchreiben
 };

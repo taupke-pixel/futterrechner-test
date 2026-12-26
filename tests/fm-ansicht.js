@@ -29,6 +29,7 @@ async function main() {
   page.on("dialog", d => { meldungen.push(d.message()); d.accept(); });
   page.on("pageerror", e => meldungen.push("SEITENFEHLER: " + e.message));
   await page.clock.setFixedTime(new Date(S1.heute));
+  await zugang.neueRechnung(context);   // Ansicht „Aa“ und „🌙“ gehören zum neuen Aussehen (4a, 25.12.)
   await zugang.vorbereiten(context, page, "emulator");
   await page.goto(`http://localhost:${PORT}/?emulator=1`);
   await zugang.warteAufApp(page, "emulator");
@@ -45,7 +46,7 @@ async function main() {
     document.querySelectorAll("body *").forEach(e => {
       const x = e.getBoundingClientRect();
       if (x.width > 0 && x.right > b + 1 && getComputedStyle(e).position !== "fixed" && e.offsetParent !== null)
-        r.push(e.tagName + (e.id ? "#" + e.id : "") + "." + (typeof e.className === "string" ? e.className : "") + " →" + Math.round(x.right));
+        r.push(e.tagName + (e.textContent||"").trim().slice(0,30) + (e.id ? "#" + e.id : "") + "." + (typeof e.className === "string" ? e.className : "") + " →" + Math.round(x.right));
     });
     return { seite: document.documentElement.scrollWidth, breite: b, elemente: r.slice(0, 6) };
   });
@@ -266,8 +267,8 @@ async function main() {
       assert(await page.locator("#ts-knopf").isVisible());
       await page.evaluate(() => { const d = document.createElement("div"); d.id = "fm-hand"; document.body.appendChild(d); });
       assert(!(await page.locator("#ts-knopf").isVisible()), "über #fm-hand sichtbar");
-      await page.evaluate(() => { document.getElementById("fm-hand").remove(); document.documentElement.classList.add("tastatur-offen"); });
-      assert(!(await page.locator("#ts-knopf").isVisible()), "bei Tastatur sichtbar");
+      await page.evaluate(() => { document.getElementById("fm-hand").remove(); });
+      assert.strictEqual(await page.evaluate(() => { document.documentElement.classList.add("tastatur-offen"); return getComputedStyle(document.getElementById("ts-knopf")).display === "none" || getComputedStyle(document.getElementById("ts-knopf")).visibility === "hidden"; }), true, "bei Tastatur sichtbar");
       await page.evaluate(() => document.documentElement.classList.remove("tastatur-offen"));
       // ganz unten gescrollt: letzte Zeile liegt über dem Knopf
       const r = await page.evaluate(async () => { window.scrollTo(0, document.documentElement.scrollHeight); await new Promise(r => setTimeout(r, 200));
